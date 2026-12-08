@@ -10,6 +10,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 
 - **Live video** from any UVC capture card (MS2109 / MS2130 dongles, Cam Link, etc.), up to 4K30 / 1080p60
 - **Live audio** from the card, with voice processing turned off (no echo cancellation, noise suppression or auto gain), volume, mute and a level meter
+- **Audio delay**: hold the sound back (0 to 500 ms) when it arrives before the picture
 - **Auto pairing**: picks the capture card over the built-in FaceTime camera and matches the card's own audio input (never falls back to the laptop mic)
 - **Frame aspect**: Native, 16:9, 16:10, 4:3, 21:9, 1:1, 9:16, Fill window
 - **Scale**: Fit (letterbox), Crop (fill), Stretch, 1:1 pixels (one source pixel per screen pixel, sharp edges)

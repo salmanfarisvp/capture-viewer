@@ -19,6 +19,8 @@ export interface Settings {
   rotation: Rotation;
   muted: boolean;
   volume: number;
+  /** Delay the monitored sound so it lines up with the video (ms). */
+  audioDelayMs: number;
   recFormat: RecFormat;
   recBitrateMbps: number;
   /** Write recordings straight to a chosen folder (Chromium) instead of downloading at the end. */
@@ -42,6 +44,7 @@ export const DEFAULTS: Settings = {
   rotation: 0,
   muted: false,
   volume: 0.8,
+  audioDelayMs: 0,
   recFormat: "auto",
   recBitrateMbps: 12,
   recToFolder: false,
@@ -125,6 +128,7 @@ export function loadSettings(): Settings {
     if (p.rotation === 0 || p.rotation === 90 || p.rotation === 180 || p.rotation === 270) s.rotation = p.rotation;
     if (typeof p.muted === "boolean") s.muted = p.muted;
     if (typeof p.volume === "number" && p.volume >= 0 && p.volume <= 1) s.volume = p.volume;
+    if (typeof p.audioDelayMs === "number" && p.audioDelayMs >= 0 && p.audioDelayMs <= 500) s.audioDelayMs = p.audioDelayMs;
     if (isKeyOf(REC_FORMATS, p.recFormat)) s.recFormat = p.recFormat;
     if (typeof p.recBitrateMbps === "number" && p.recBitrateMbps > 0) s.recBitrateMbps = p.recBitrateMbps;
     if (typeof p.recToFolder === "boolean") s.recToFolder = p.recToFolder;

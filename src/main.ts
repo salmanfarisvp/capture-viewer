@@ -81,6 +81,8 @@ const toastEl = $("toast");
 const nerdPanel = $("nerdPanel");
 const nerdBody = $("nerdBody");
 const nerdToggle = $<HTMLInputElement>("nerdToggle");
+const delayRange = $<HTMLInputElement>("delayRange");
+const delayValue = $<HTMLOutputElement>("delayValue");
 const themeSelect = $<HTMLSelectElement>("themeSelect");
 const signalToggle = $<HTMLInputElement>("signalToggle");
 const signalNote = $("signalNote");
@@ -178,6 +180,8 @@ function populateStaticSelects(): void {
   shotModeSelect.value = s.shotMode;
   signalToggle.checked = s.signalWarn;
   volume.value = String(s.volume);
+  delayRange.value = String(s.audioDelayMs);
+  delayValue.textContent = `${s.audioDelayMs} ms`;
   updateRecSupport();
 }
 
@@ -720,6 +724,7 @@ function collectStats(): StatSection[] {
           ["Output latency", out ? `${ms(out.baseLatency * 1000)} base + ${ms(out.outputLatency * 1000)} device` : null],
           ["Peak", db(monitor.level())],
           ["Monitor", s.muted ? "muted" : `${Math.round(s.volume * 100)}%`],
+          ["Delay", s.audioDelayMs ? `${s.audioDelayMs} ms` : "none"],
         ]
       : [["Status", audioNote || "no audio"]],
   ]);
@@ -1087,6 +1092,13 @@ volume.addEventListener("input", () => {
   persist();
 });
 
+delayRange.addEventListener("input", () => {
+  s.audioDelayMs = Number(delayRange.value);
+  delayValue.textContent = `${s.audioDelayMs} ms`;
+  monitor.setDelay(s.audioDelayMs);
+  persist();
+});
+
 function toggleMute(): void {
   s.muted = !s.muted;
   monitor.setMuted(s.muted);
@@ -1227,6 +1239,7 @@ async function boot(): Promise<void> {
   applyLayout();
   monitor.setVolume(s.volume);
   monitor.setMuted(s.muted);
+  monitor.setDelay(s.audioDelayMs);
   setNerdStats(s.nerdStats);
   updateControls();
   updateFolderUi();

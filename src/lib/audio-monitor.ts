@@ -6,11 +6,16 @@
  * opened before that (auto-start when permission was already granted). So attach()
  * remembers the stream and it gets wired up as soon as the context exists.
  */
+export const MAX_DELAY_MS = 500;
+
 export class AudioMonitor {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private gain: GainNode | null = null;
+  /** Holds the sound back so it lines up with the (slower) video. Only affects what you hear. */
+  private delay: DelayNode | null = null;
+  private delaySec = 0;
   private analyser: AnalyserNode | null = null;
   private buf: Float32Array<ArrayBuffer> | null = null;
   private volume = 0.8;
@@ -45,6 +50,12 @@ export class AudioMonitor {
     this.applyGain();
   }
 
+  /** Delay the monitored sound, 0 to MAX_DELAY_MS. */
+  setDelay(ms: number): void {
+    this.delaySec = Math.min(MAX_DELAY_MS, Math.max(0, ms)) / 1000;
+    if (this.delay && this.ctx) this.delay.delayTime.setTargetAtTime(this.delaySec, this.ctx.currentTime, 0.02);
+  }
+
   setMuted(m: boolean): void {
     this.muted = m;
     this.applyGain();
@@ -77,6 +88,9 @@ export class AudioMonitor {
     void this.ctx?.close().catch(() => undefined);
     this.ctx = new AudioContext({ latencyHint: "interactive", ...(sampleRate ? { sampleRate } : {}) });
     this.gain = this.ctx.createGain();
+    this.delay = this.ctx.createDelay(MAX_DELAY_MS / 1000);
+    this.delay.delayTime.value = this.delaySec;
+    this.delay.connect(this.gain);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;
     this.buf = new Float32Array(new ArrayBuffer(this.analyser.fftSize * 4));
@@ -85,7 +99,7 @@ export class AudioMonitor {
   }
 
   private connect(): void {
-    if (!this.stream || !this.ctx || !this.gain || !this.analyser || this.source) return;
+    if (!this.stream || !this.ctx || !this.delay || !this.analyser || this.source) return;
     try {
       this.source = this.ctx.createMediaStreamSource(this.stream);
     } catch (e) {
@@ -97,8 +111,9 @@ export class AudioMonitor {
       this.source = this.ctx!.createMediaStreamSource(this.stream);
       if (wasRunning) void this.ctx!.resume();
     }
+    // The meter reads the live input; only the speakers get the delay.
     this.source.connect(this.analyser);
-    this.source.connect(this.gain);
+    this.source.connect(this.delay);
   }
 
   private applyGain(): void {
