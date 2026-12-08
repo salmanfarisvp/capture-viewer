@@ -173,11 +173,20 @@
       </footer>
     </div>
 
-    <dialog id="settingsDialog">
-      <form method="dialog">
+    <dialog id="settingsDialog" autofocus>
+      <form method="dialog" class="settings">
         <h2>Settings</h2>
+        <nav class="tabs" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+          <button type="button" class="tab" id="tab-recording" role="tab" data-tab="recording" aria-controls="panel-recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" /></svg>Recording</button>
+          <button type="button" class="tab" id="tab-audio" role="tab" data-tab="audio" aria-controls="panel-audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" /></svg>Audio</button>
+          <button type="button" class="tab" id="tab-screenshot" role="tab" data-tab="screenshot" aria-controls="panel-screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg>Screenshot</button>
+          <button type="button" class="tab" id="tab-display" role="tab" data-tab="display" aria-controls="panel-display"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7v2H8v2h8v-2h-2v-2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H3V5h18v11z" /></svg>Display</button>
+          <button type="button" class="tab" id="tab-app" role="tab" data-tab="app" aria-controls="panel-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z" /></svg>App</button>
+          <button type="button" class="tab" id="tab-shortcuts" role="tab" data-tab="shortcuts" aria-controls="panel-shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z" /></svg>Shortcuts</button>
+        </nav>
+        <div class="panels">
 
-        <fieldset>
+        <fieldset class="panel" id="panel-recording" role="tabpanel" aria-labelledby="tab-recording" hidden>
           <legend>Recording</legend>
           <label class="field"><span>Format</span><select id="recFormatSelect"></select></label>
           <label class="field"><span>Video bitrate</span><select id="bitrateSelect"></select></label>
@@ -195,7 +204,7 @@
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="panel" id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
           <legend>Audio</legend>
           <label class="field">
             <span>Audio delay</span>
@@ -204,7 +213,7 @@
           <p class="muted small">If you hear sound before you see it, delay the sound until they line up. Only changes what you hear; recordings keep the card's own timing.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="panel" id="panel-screenshot" role="tabpanel" aria-labelledby="tab-screenshot" hidden>
           <legend>Screenshot</legend>
           <label class="field">
             <span>Capture</span>
@@ -220,7 +229,7 @@
           <p class="muted small">Takes a screenshot on a timer, for watching a long boot or install. With Save to a folder on, frames go into their own subfolder; otherwise each one downloads.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="panel" id="panel-display" role="tabpanel" aria-labelledby="tab-display" hidden>
           <legend>Display</legend>
           <label class="field"><span>Theme</span><select id="themeSelect"></select></label>
           <label class="field check">
@@ -233,7 +242,7 @@
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="panel" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden>
           <legend>App</legend>
           <div class="field folder-row">
             <span id="installNote">Install Capture Viewer to open it in its own window, without browser tabs. Works offline.</span>
@@ -241,7 +250,7 @@
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset class="panel" id="panel-shortcuts" role="tabpanel" aria-labelledby="tab-shortcuts" hidden>
           <legend>Keyboard shortcuts</legend>
           <dl class="keys">
             <dt><kbd>S</kbd></dt><dd>Screenshot (download PNG)</dd>
@@ -264,6 +273,7 @@
           </dl>
         </fieldset>
 
+        </div>
         <div class="dialog-actions">
           <button value="close" class="primary">Done</button>
         </div>

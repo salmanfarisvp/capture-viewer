@@ -1233,7 +1233,39 @@ recBtn.addEventListener("click", toggleRecording);
 clipBtn.addEventListener("click", () => void saveClip());
 fsBtn.addEventListener("click", () => void toggleFullscreen());
 pipBtn.addEventListener("click", () => void togglePip());
-settingsBtn.addEventListener("click", () => settingsDialog.showModal());
+settingsBtn.addEventListener("click", () => openSettings());
+
+// ---------- Settings tabs ----------
+const tabs = [...settingsDialog.querySelectorAll<HTMLButtonElement>(".tab")];
+let settingsTab = "recording";
+
+function showTab(name: string, focus = false): void {
+  settingsTab = name;
+  for (const t of tabs) {
+    const on = t.dataset.tab === name;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(`panel-${t.dataset.tab}`).hidden = !on;
+    if (on && focus) t.focus();
+  }
+}
+
+/** Open settings on the last section used, or on a given one ("?" opens the shortcuts). */
+function openSettings(tab = settingsTab): void {
+  showTab(tab);
+  settingsDialog.showModal();
+}
+
+for (const t of tabs) t.addEventListener("click", () => showTab(t.dataset.tab!));
+settingsDialog.querySelector(".tabs")!.addEventListener("keydown", (e) => {
+  const k = (e as KeyboardEvent).key;
+  const step = k === "ArrowDown" || k === "ArrowRight" ? 1 : k === "ArrowUp" || k === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  const i = tabs.findIndex((t) => t.dataset.tab === settingsTab);
+  showTab(tabs[(i + step + tabs.length) % tabs.length]!.dataset.tab!, true);
+});
+showTab(settingsTab);
 
 video.addEventListener("resize", () => {
   applyLayout();
@@ -1327,7 +1359,7 @@ document.addEventListener("keydown", (e) => {
       break;
     case "?":
       if (settingsDialog.open) settingsDialog.close();
-      else settingsDialog.showModal();
+      else openSettings("shortcuts");
       break;
     default:
       return;
@@ -1351,7 +1383,9 @@ let installPrompt: InstallPromptEvent | null = null;
 function updateInstallUi(): void {
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
   installBtn.hidden = standalone || !installPrompt;
-  if (standalone) {
+  if (VERSION === "dev") {
+    installNote.textContent = "Installing isn't available on the dev server. Run `bun run build && bun run preview` and open http://localhost:4173, or use the hosted site.";
+  } else if (standalone) {
     installNote.textContent = "Running as an installed app.";
   } else if (installPrompt) {
     installNote.textContent = "Install Capture Viewer to open it in its own window, without browser tabs. Works offline.";
