@@ -19,6 +19,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Save to a folder** (Chrome / Edge): recordings are written to disk as they record, so hour-long sessions don't fill up memory
 - **Fullscreen / hide controls** with auto-hiding toolbar, for a second monitor or projector
 - **Stats for nerds**: live overlay with negotiated resolution/fps, frame timing and jitter, dropped frames, latency, audio format and levels, recording bitrate
+- **No-signal warning**: tells you when the card is connected but there's no picture from the HDMI source (black or "No signal" screen, or frames stopped)
 - **Hot-plug**: reconnects automatically when the card is unplugged and plugged back in
 - Settings remembered per browser
 

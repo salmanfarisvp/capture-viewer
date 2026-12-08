@@ -25,6 +25,8 @@ export interface Settings {
   recToFolder: boolean;
   shotMode: ShotMode;
   nerdStats: boolean;
+  /** Warn when the card is connected but there's no picture from the HDMI source. */
+  signalWarn: boolean;
   theme: Theme;
 }
 
@@ -43,6 +45,7 @@ export const DEFAULTS: Settings = {
   recToFolder: false,
   shotMode: "full",
   nerdStats: false,
+  signalWarn: true,
   theme: "auto",
 };
 
@@ -120,6 +123,7 @@ export function loadSettings(): Settings {
     if (typeof p.recToFolder === "boolean") s.recToFolder = p.recToFolder;
     if (p.shotMode === "full" || p.shotMode === "displayed") s.shotMode = p.shotMode;
     if (typeof p.nerdStats === "boolean") s.nerdStats = p.nerdStats;
+    if (typeof p.signalWarn === "boolean") s.signalWarn = p.signalWarn;
     if (isKeyOf(THEMES, p.theme)) s.theme = p.theme;
   } catch {
     // Storage unavailable or corrupt: fall back to defaults.

@@ -20,6 +20,7 @@ import {
   type Scale,
   type Theme,
 } from "./lib/settings.ts";
+import { SignalProbe } from "./lib/signal.ts";
 import { db, FrameTiming, ms, renderStats, type FrameMeta, type StatSection } from "./lib/nerd-stats.ts";
 import { canvasToPng, copyPngToClipboard, renderFrame } from "./lib/snapshot.ts";
 import { $, download, fillSelect, formatBytes, formatDuration, timestamp } from "./lib/util.ts";
@@ -74,6 +75,10 @@ const nerdPanel = $("nerdPanel");
 const nerdBody = $("nerdBody");
 const nerdToggle = $<HTMLInputElement>("nerdToggle");
 const themeSelect = $<HTMLSelectElement>("themeSelect");
+const signalToggle = $<HTMLInputElement>("signalToggle");
+const signalNote = $("signalNote");
+const signalTitle = $("signalTitle");
+const signalText = $("signalText");
 $("versionText").textContent = VERSION === "dev" ? "dev build" : `v${VERSION}`;
 
 // ---------- State ----------
@@ -156,6 +161,7 @@ function populateStaticSelects(): void {
   fillSelect(bitrateSelect, BITRATES.map((b) => [String(b), `${b} Mbps`]), String(s.recBitrateMbps));
   fillSelect(themeSelect, Object.entries(THEMES), s.theme);
   shotModeSelect.value = s.shotMode;
+  signalToggle.checked = s.signalWarn;
   volume.value = String(s.volume);
   updateRecSupport();
 }
@@ -268,6 +274,7 @@ async function open(allowGuess: boolean): Promise<void> {
   if (!track) return;
   track.addEventListener("ended", onVideoEnded, { once: true });
   timing.reset();
+  blankSecs = stalledSecs = 0;
   video.srcObject = session.videoStream;
   await video.play().catch(() => undefined);
 
@@ -459,6 +466,8 @@ function updateStats(): void {
   const declared = session.videoTrack?.getSettings().frameRate;
   if (measuredFps > 0) parts.push(`${measuredFps.toFixed(0)} fps`);
   else if (declared) parts.push(`${Math.round(declared)} fps`);
+  if (signalProblem === "blank") parts.push("no HDMI signal");
+  else if (signalProblem === "stalled") parts.push("no frames");
   if (audioNote) parts.push(audioNote);
   statsText.textContent = parts.join("  ·  ");
 }
@@ -468,8 +477,53 @@ setInterval(() => {
   measuredFps = (frameCount * 1000) / (now - frameWindowStart);
   frameCount = 0;
   frameWindowStart = now;
+  checkSignal();
   updateStats();
 }, 1000);
+
+// ---------- No-signal warning ----------
+const probe = new SignalProbe();
+const hasFrameCallback = typeof (video as RVFCVideo).requestVideoFrameCallback === "function";
+/** Seconds in a row with a flat, single-colour picture / with no new frames. */
+let blankSecs = 0;
+let stalledSecs = 0;
+type SignalProblem = "" | "blank" | "stalled";
+let signalProblem: SignalProblem = "";
+const SIGNAL_DELAY_S = 3;
+
+function checkSignal(): void {
+  // Hidden tabs get no frame callbacks, so they'd look stalled; just hold the current state.
+  if (document.hidden) return;
+  if (!running || !session.videoTrack || !s.signalWarn) {
+    blankSecs = stalledSecs = 0;
+    setSignalProblem("");
+    return;
+  }
+  stalledSecs = hasFrameCallback && measuredFps < 0.5 ? stalledSecs + 1 : 0;
+  let blank = false;
+  try {
+    blank = probe.check(video)?.blank ?? false;
+  } catch {
+    // Frame not readable right now: treat as fine.
+  }
+  blankSecs = blank ? blankSecs + 1 : 0;
+  setSignalProblem(stalledSecs >= SIGNAL_DELAY_S ? "stalled" : blankSecs >= SIGNAL_DELAY_S ? "blank" : "");
+}
+
+function setSignalProblem(p: SignalProblem): void {
+  if (p === signalProblem) return;
+  signalProblem = p;
+  signalNote.hidden = p === "";
+  if (p === "blank") {
+    signalTitle.textContent = "No HDMI signal";
+    signalText.textContent =
+      "The capture card is connected but isn't getting a picture. Check the device is on and awake, and that its cable is in the card's HDMI IN port.";
+  } else if (p === "stalled") {
+    signalTitle.textContent = "No frames from the capture card";
+    signalText.textContent = "The card is connected but stopped sending video. Check the HDMI source, or unplug the card and plug it back in.";
+  }
+  updateStats();
+}
 
 function meterLoop(): void {
   meterFill.style.width = `${Math.round(monitor.level() * 100)}%`;
@@ -851,6 +905,11 @@ themeSelect.addEventListener("change", () => {
 });
 
 nerdToggle.addEventListener("change", () => setNerdStats(nerdToggle.checked));
+signalToggle.addEventListener("change", () => {
+  s.signalWarn = signalToggle.checked;
+  persist();
+  checkSignal();
+});
 $("nerdClose").addEventListener("click", () => setNerdStats(false));
 
 muteBtn.addEventListener("click", toggleMute);
