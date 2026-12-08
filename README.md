@@ -17,6 +17,7 @@ Runs entirely in the browser. No server, nothing leaves your machine. Optionally
 - **Zoom and pan**: scroll or pinch to zoom towards the cursor, drag to pan, `0` to reset. Handy for reading small console text
 - **Rotate**: 0°, 90°, 180°, 270° for portrait or upside-down sources (also applied to screenshots)
 - **Screenshot**: full-resolution PNG download, or copy to clipboard. Full source frame or "as displayed" (with the chosen frame and scale)
+- **Interval capture**: a screenshot every 2 s to 5 min, for watching a long boot or install (into its own folder with Save to a folder)
 - **Recording**: MP4 (H.264/AAC) when the browser supports it, otherwise WebM. Selectable bitrate
 - **Instant replay**: keeps the last 15 / 30 / 60 s ready; press `B` (or Save clip) to save it after something happens. Uses extra CPU while on
 - **Save to a folder** (Chrome / Edge): recordings are written to disk as they record, so hour-long sessions don't fill up memory
@@ -34,6 +35,7 @@ Runs entirely in the browser. No server, nothing leaves your machine. Optionally
 | --- | --- |
 | `S` | Screenshot (PNG download) |
 | `Shift` + `S` | Screenshot to clipboard |
+| `T` | Start / stop interval capture |
 | `R` | Start / stop recording |
 | `B` | Save instant replay clip |
 | `F` | Fullscreen (or double-click the video) |

@@ -28,6 +28,8 @@ export interface Settings {
   /** Instant replay window in seconds; 0 = off. */
   replaySeconds: number;
   shotMode: ShotMode;
+  /** Interval capture: seconds between frames. */
+  lapseSeconds: number;
   nerdStats: boolean;
   /** Warn when the card is connected but there's no picture from the HDMI source. */
   signalWarn: boolean;
@@ -50,6 +52,7 @@ export const DEFAULTS: Settings = {
   recToFolder: false,
   replaySeconds: 0,
   shotMode: "full",
+  lapseSeconds: 10,
   nerdStats: false,
   signalWarn: true,
   theme: "auto",
@@ -102,6 +105,9 @@ export const THEMES: Record<Theme, string> = {
   light: "Light",
 };
 
+/** Interval capture choices (seconds between frames). */
+export const LAPSE_SECONDS = [2, 5, 10, 30, 60, 300];
+
 /** Instant replay choices (seconds); 0 = off. */
 export const REPLAY_SECONDS = [0, 15, 30, 60];
 
@@ -134,6 +140,7 @@ export function loadSettings(): Settings {
     if (typeof p.recToFolder === "boolean") s.recToFolder = p.recToFolder;
     if (typeof p.replaySeconds === "number" && REPLAY_SECONDS.includes(p.replaySeconds)) s.replaySeconds = p.replaySeconds;
     if (p.shotMode === "full" || p.shotMode === "displayed") s.shotMode = p.shotMode;
+    if (typeof p.lapseSeconds === "number" && LAPSE_SECONDS.includes(p.lapseSeconds)) s.lapseSeconds = p.lapseSeconds;
     if (typeof p.nerdStats === "boolean") s.nerdStats = p.nerdStats;
     if (typeof p.signalWarn === "boolean") s.signalWarn = p.signalWarn;
     if (isKeyOf(THEMES, p.theme)) s.theme = p.theme;

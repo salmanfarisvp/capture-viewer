@@ -155,6 +155,10 @@
           <div id="nerdBody"></div>
         </aside>
 
+        <button id="lapseBadge" class="rec-badge lapse-badge" type="button" title="Stop interval capture (T)" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8-6.6 1.4-1.4c-.4-.5-.9-1-1.4-1.4L17.6 6A9 9 0 1 0 21 13a9 9 0 0 0-2-5.6zM12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" /></svg>
+          <span id="lapseText"></span><span class="lapse-stop">Stop</span>
+        </button>
         <div id="recBadge" class="rec-badge" hidden><span class="rec-dot"></span><span id="recTime">00:00</span><span id="recSize"></span></div>
         <div id="flash" class="flash"></div>
         <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -209,6 +213,11 @@
               <option value="displayed">As displayed (frame + scale)</option>
             </select>
           </label>
+          <div class="field folder-row">
+            <span class="range-row">Every <select id="lapseSelect"></select></span>
+            <button id="lapseBtn" type="button">Start interval capture</button>
+          </div>
+          <p class="muted small">Takes a screenshot on a timer, for watching a long boot or install. With Save to a folder on, frames go into their own subfolder; otherwise each one downloads.</p>
         </fieldset>
 
         <fieldset>
@@ -237,6 +246,7 @@
           <dl class="keys">
             <dt><kbd>S</kbd></dt><dd>Screenshot (download PNG)</dd>
             <dt><kbd>Shift</kbd>+<kbd>S</kbd></dt><dd>Screenshot to clipboard</dd>
+            <dt><kbd>T</kbd></dt><dd>Start / stop interval capture</dd>
             <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
             <dt><kbd>B</kbd></dt><dd>Save instant replay clip</dd>
             <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>

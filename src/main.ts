@@ -11,6 +11,7 @@ import {
   PRESETS,
   REC_FORMATS,
   REPLAY_SECONDS,
+  LAPSE_SECONDS,
   ROTATIONS,
   saveSettings,
   SCALES,
@@ -68,6 +69,10 @@ const settingsDialog = $<HTMLDialogElement>("settingsDialog");
 const recFormatSelect = $<HTMLSelectElement>("recFormatSelect");
 const bitrateSelect = $<HTMLSelectElement>("bitrateSelect");
 const shotModeSelect = $<HTMLSelectElement>("shotModeSelect");
+const lapseSelect = $<HTMLSelectElement>("lapseSelect");
+const lapseBtn = $<HTMLButtonElement>("lapseBtn");
+const lapseBadge = $<HTMLButtonElement>("lapseBadge");
+const lapseText = $("lapseText");
 const recSupport = $("recSupport");
 const folderToggle = $<HTMLInputElement>("folderToggle");
 const folderRow = folderToggle.closest("label")!.nextElementSibling as HTMLElement;
@@ -178,6 +183,7 @@ function populateStaticSelects(): void {
   fillSelect(replaySelect, REPLAY_SECONDS.map((n) => [String(n), n ? `Last ${n} s` : "Off"]), String(s.replaySeconds));
   fillSelect(themeSelect, Object.entries(THEMES), s.theme);
   shotModeSelect.value = s.shotMode;
+  fillSelect(lapseSelect, LAPSE_SECONDS.map((n) => [String(n), n < 60 ? `${n} s` : `${n / 60} min`]), String(s.lapseSeconds));
   signalToggle.checked = s.signalWarn;
   volume.value = String(s.volume);
   delayRange.value = String(s.audioDelayMs);
@@ -758,6 +764,15 @@ function setNerdStats(on: boolean): void {
 }
 
 // ---------- Screenshot ----------
+/** The current frame, as set under Settings > Screenshot (full frame or as displayed). */
+function captureCanvas(): HTMLCanvasElement {
+  let ratio: number | null = null;
+  if (s.shotMode === "displayed") {
+    ratio = s.aspect === "window" ? stage.clientWidth / Math.max(1, stage.clientHeight) : frameRatio();
+  }
+  return renderFrame(video, ratio, s.scale, s.rotation);
+}
+
 async function screenshot(toClipboard: boolean): Promise<void> {
   if (!running) return;
   if (!session.videoTrack) {
@@ -765,11 +780,7 @@ async function screenshot(toClipboard: boolean): Promise<void> {
     return;
   }
   try {
-    let ratio: number | null = null;
-    if (s.shotMode === "displayed") {
-      ratio = s.aspect === "window" ? stage.clientWidth / Math.max(1, stage.clientHeight) : frameRatio();
-    }
-    const canvas = renderFrame(video, ratio, s.scale, s.rotation);
+    const canvas = captureCanvas();
     flash.classList.remove("go");
     void flash.offsetWidth; // restart animation
     flash.classList.add("go");
@@ -783,6 +794,90 @@ async function screenshot(toClipboard: boolean): Promise<void> {
     }
   } catch (e) {
     toast(`Screenshot failed: ${e instanceof Error ? e.message : String(e)}`, true);
+  }
+}
+
+// ---------- Interval capture (timelapse) ----------
+interface Lapse {
+  timer: number;
+  count: number;
+  stamp: string;
+  /** Subfolder in the save folder, or null when frames download one by one. */
+  dir: FileSystemDirectoryHandle | null;
+  busy: boolean;
+}
+let lapse: Lapse | null = null;
+
+async function startLapse(): Promise<void> {
+  if (lapse) return;
+  if (!running || !session.videoTrack) {
+    toast("Start the video first", true);
+    return;
+  }
+  const stamp = timestamp();
+  let dir: FileSystemDirectoryHandle | null = null;
+  if (s.recToFolder && folderSaveSupported()) {
+    const root = await writableFolder();
+    if (!root) return;
+    try {
+      dir = await root.getDirectoryHandle(`timelapse-${stamp}`, { create: true });
+    } catch (e) {
+      toast(`Couldn't create the timelapse folder: ${e instanceof Error ? e.message : String(e)}`, true);
+      return;
+    }
+  }
+  if (lapse) return; // started twice while waiting for the folder
+  lapse = { timer: window.setInterval(() => void lapseFrame(), s.lapseSeconds * 1000), count: 0, stamp, dir, busy: false };
+  toast(dir ? `Interval capture: saving to ${dir.name}` : "Interval capture: each frame downloads as a PNG (turn on Save to a folder to keep them together)");
+  updateLapseUi();
+  void lapseFrame();
+}
+
+async function lapseFrame(): Promise<void> {
+  const l = lapse;
+  // No picture right now (video off, card unplugged): skip this tick and keep going.
+  if (!l || l.busy || !running || !session.videoTrack || !video.videoWidth) return;
+  l.busy = true;
+  try {
+    const blob = await canvasToPng(captureCanvas());
+    const n = String(l.count + 1).padStart(4, "0");
+    if (l.dir) {
+      const out = await createFile(l.dir, `frame-${n}.png`);
+      await out.write(blob);
+      await out.close();
+    } else {
+      download(blob, `timelapse-${l.stamp}-${n}.png`);
+    }
+    l.count++;
+    updateLapseUi();
+  } catch (e) {
+    toast(`Interval capture: ${e instanceof Error ? e.message : String(e)}`, true);
+  } finally {
+    l.busy = false;
+  }
+}
+
+function stopLapse(): void {
+  const l = lapse;
+  if (!l) return;
+  clearInterval(l.timer);
+  lapse = null;
+  const where = l.dir ? ` in ${l.dir.name}` : "";
+  toast(`Interval capture stopped: ${l.count} frame${l.count === 1 ? "" : "s"} saved${where}`);
+  updateLapseUi();
+}
+
+function toggleLapse(): void {
+  if (lapse) stopLapse();
+  else void startLapse();
+}
+
+function updateLapseUi(): void {
+  lapseBadge.hidden = !lapse;
+  lapseBtn.textContent = lapse ? "Stop interval capture" : "Start interval capture";
+  if (lapse) {
+    const every = s.lapseSeconds < 60 ? `${s.lapseSeconds} s` : `${s.lapseSeconds / 60} min`;
+    lapseText.textContent = `${lapse.count} frame${lapse.count === 1 ? "" : "s"} · every ${every}`;
   }
 }
 
@@ -1076,6 +1171,18 @@ bitrateSelect.addEventListener("change", () => {
   restartReplay();
 });
 
+lapseSelect.addEventListener("change", () => {
+  s.lapseSeconds = Number(lapseSelect.value);
+  persist();
+  if (lapse) {
+    clearInterval(lapse.timer);
+    lapse.timer = window.setInterval(() => void lapseFrame(), s.lapseSeconds * 1000);
+    updateLapseUi();
+  }
+});
+lapseBtn.addEventListener("click", toggleLapse);
+lapseBadge.addEventListener("click", stopLapse);
+
 shotModeSelect.addEventListener("change", () => {
   s.shotMode = shotModeSelect.value === "displayed" ? "displayed" : "full";
   persist();
@@ -1163,6 +1270,9 @@ document.addEventListener("keydown", (e) => {
       break;
     case "b":
       void saveClip();
+      break;
+    case "t":
+      toggleLapse();
       break;
     case "f":
       void toggleFullscreen();

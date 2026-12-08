@@ -256,6 +256,10 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
   font-size: 13px;
   z-index: 6;
 }
+.lapse-badge { top: auto; bottom: 12px; border: 0; cursor: pointer; font: inherit; font-size: 13px; }
+.lapse-badge svg { width: 15px; height: 15px; fill: var(--accent); }
+.lapse-badge .lapse-stop { color: var(--muted); border-left: 1px solid rgba(255, 255, 255, 0.2); padding-left: 8px; }
+.lapse-badge:hover .lapse-stop { color: var(--text); }
 .rec-badge .rec-dot { animation: blink 1s steps(2, start) infinite; }
 @keyframes blink { to { visibility: hidden; } }
 
