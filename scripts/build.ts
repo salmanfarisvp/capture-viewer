@@ -5,7 +5,7 @@
  * Version shown in the app: APP_VERSION env (set by the release workflow from the git tag),
  * otherwise package.json version.
  */
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import pkg from "../package.json";
 
 const outdir = "dist";
@@ -28,6 +28,18 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
 }
+
+// Installable app: manifest, icons and service worker from public/, linked from the page.
+// (Added here rather than in src/index.html so the dev server, which has no public/, stays clean.)
+await cp("public", outdir, { recursive: true });
+const sw = `${outdir}/sw.js`;
+await Bun.write(sw, (await Bun.file(sw).text()).replaceAll("__VERSION__", version));
+const page = `${outdir}/index.html`;
+const pwaHead = [
+  `<link rel="manifest" href="./manifest.webmanifest">`,
+  `<link rel="apple-touch-icon" href="./apple-touch-icon.png">`,
+].join("");
+await Bun.write(page, (await Bun.file(page).text()).replace("</head>", `${pwaHead}</head>`));
 
 // GitHub Pages: skip Jekyll processing.
 await Bun.write(`${outdir}/.nojekyll`, "");

@@ -4,7 +4,7 @@ View a USB capture card (HDMI, DisplayPort, SDI…) in the browser, with audio, 
 
 **Use it:** https://salmanfarisvp.github.io/capture-viewer/
 
-Runs entirely in the browser. No server, no install, nothing leaves your machine.
+Runs entirely in the browser. No server, nothing leaves your machine. Optionally install it as an app (Settings > App) to get its own window and offline use.
 
 ## Features
 
@@ -25,6 +25,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Stats for nerds**: live overlay with negotiated resolution/fps, frame timing and jitter, dropped frames, latency, audio format and levels, recording bitrate
 - **No-signal warning**: tells you when the card is connected but there's no picture from the HDMI source (black or "No signal" screen, or frames stopped)
 - **Hot-plug**: reconnects automatically when the card is unplugged and plugged back in
+- **Install as an app** (Chrome, Edge, Safari): opens in its own window without browser tabs, and works offline
 - Settings remembered per browser
 
 ## Keyboard shortcuts
@@ -67,6 +68,7 @@ Camera access only works on a secure origin: `https://` or `http://localhost`. O
 ```
 src/
   index.html            UI shell
+public/                 manifest, icons and service worker (copied into dist/ by the build)
   styles.css
   main.ts               wiring: UI, keyboard, lifecycle
   lib/

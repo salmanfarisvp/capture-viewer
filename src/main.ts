@@ -1232,6 +1232,49 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+// ---------- Install as an app ----------
+type InstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+const installBtn = $<HTMLButtonElement>("installBtn");
+const installNote = $("installNote");
+let installPrompt: InstallPromptEvent | null = null;
+
+function updateInstallUi(): void {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches;
+  installBtn.hidden = standalone || !installPrompt;
+  if (standalone) {
+    installNote.textContent = "Running as an installed app.";
+  } else if (installPrompt) {
+    installNote.textContent = "Install Capture Viewer to open it in its own window, without browser tabs. Works offline.";
+  } else if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
+    installNote.textContent = "To install: in Safari choose File > Add to Dock.";
+  } else {
+    installNote.textContent = "To install: use the install icon in the address bar (Chrome, Edge). Not available in Firefox.";
+  }
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); // show our own button instead of the mini-infobar
+  installPrompt = e as InstallPromptEvent;
+  updateInstallUi();
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  updateInstallUi();
+  toast("Installed. Open Capture Viewer from your apps.");
+});
+installBtn.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  await installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  updateInstallUi();
+});
+
+// Offline cache for the installed app. Production builds only: the dev server has no sw.js.
+if ("serviceWorker" in navigator && VERSION !== "dev") {
+  navigator.serviceWorker.register("./sw.js").catch(() => undefined);
+}
+
 // ---------- Boot ----------
 async function boot(): Promise<void> {
   document.documentElement.dataset.theme = s.theme;
@@ -1243,6 +1286,7 @@ async function boot(): Promise<void> {
   setNerdStats(s.nerdStats);
   updateControls();
   updateFolderUi();
+  updateInstallUi();
   if (folderSaveSupported()) {
     void loadFolder().then((h) => {
       saveFolder = h;

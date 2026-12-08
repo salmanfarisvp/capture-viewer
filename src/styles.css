@@ -372,6 +372,8 @@ fieldset .field { justify-content: space-between; }
 .range-row output { min-width: 52px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .folder-row { color: var(--text); font-size: 13px; }
 .folder-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#installNote { white-space: normal; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.folder-row button { flex: none; }
 .folder-row[hidden] { display: none; }
 .field.check small { font-size: 11px; }
 .field.check input { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; }

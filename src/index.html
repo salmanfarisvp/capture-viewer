@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#14181d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <script>
       // Apply the saved theme before first paint (no flash). Kept in sync by main.ts.
       try {
@@ -220,6 +222,14 @@
             <span>No-signal warning<small class="muted">Tell me when the card is connected but there's no picture from the HDMI source</small></span>
             <input id="signalToggle" type="checkbox" />
           </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>App</legend>
+          <div class="field folder-row">
+            <span id="installNote">Install Capture Viewer to open it in its own window, without browser tabs. Works offline.</span>
+            <button id="installBtn" type="button" hidden>Install</button>
+          </div>
         </fieldset>
 
         <fieldset>
