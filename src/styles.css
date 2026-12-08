@@ -88,6 +88,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); display: inline-block; }
 button.rec.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.icon.active { border-color: var(--accent); color: var(--accent); }
 button.rec.recording .rec-dot { background: #fff; border-radius: 2px; }
 
 input[type="range"] { width: 72px; accent-color: var(--accent); }

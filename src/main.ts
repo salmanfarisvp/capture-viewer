@@ -56,6 +56,8 @@ const recBadge = $("recBadge");
 const recTime = $("recTime");
 const recSize = $("recSize");
 const fsBtn = $<HTMLButtonElement>("fsBtn");
+const pipBtn = $<HTMLButtonElement>("pipBtn");
+const pipSupported = document.pictureInPictureEnabled === true && typeof video.requestPictureInPicture === "function";
 const settingsBtn = $<HTMLButtonElement>("settingsBtn");
 const settingsDialog = $<HTMLDialogElement>("settingsDialog");
 const recFormatSelect = $<HTMLSelectElement>("recFormatSelect");
@@ -145,6 +147,8 @@ function updateControls(): void {
   muteIcon?.setAttribute("d", s.muted ? ICON_MUTED : ICON_SOUND);
   muteBtn.title = s.muted ? "Unmute monitor (M)" : "Mute monitor (M)";
   videoOffNote.hidden = !(running && s.videoOff);
+  pipBtn.disabled = !running || !session.videoTrack;
+  pipBtn.classList.toggle("active", inPip());
 }
 
 function persist(): void {
@@ -772,6 +776,31 @@ function toggleRecording(): void {
   else void startRecording();
 }
 
+// ---------- Picture-in-picture ----------
+// Keeps the source in a small always-on-top window while you work elsewhere. Audio keeps playing
+// through the monitor. The PiP window shows the raw frame (no frame / rotation settings).
+pipBtn.hidden = !pipSupported;
+
+function inPip(): boolean {
+  return pipSupported && document.pictureInPictureElement === video;
+}
+
+async function togglePip(): Promise<void> {
+  if (!pipSupported) {
+    toast("Picture-in-picture isn't supported in this browser", true);
+    return;
+  }
+  try {
+    if (inPip()) await document.exitPictureInPicture();
+    else if (running && session.videoTrack) await video.requestPictureInPicture();
+  } catch (e) {
+    toast(`Picture-in-picture: ${e instanceof Error ? e.message : String(e)}`, true);
+  }
+}
+
+video.addEventListener("enterpictureinpicture", updateControls);
+video.addEventListener("leavepictureinpicture", updateControls);
+
 // ---------- Fullscreen / immersive ----------
 function isFullscreen(): boolean {
   return document.fullscreenElement !== null;
@@ -916,6 +945,7 @@ muteBtn.addEventListener("click", toggleMute);
 shotBtn.addEventListener("click", (e) => void screenshot(e.shiftKey));
 recBtn.addEventListener("click", toggleRecording);
 fsBtn.addEventListener("click", () => void toggleFullscreen());
+pipBtn.addEventListener("click", () => void togglePip());
 settingsBtn.addEventListener("click", () => settingsDialog.showModal());
 
 video.addEventListener("resize", () => {
@@ -952,6 +982,9 @@ document.addEventListener("keydown", (e) => {
       break;
     case "f":
       void toggleFullscreen();
+      break;
+    case "p":
+      void togglePip();
       break;
     case "m":
       toggleMute();

@@ -51,6 +51,9 @@
           <button id="recBtn" type="button" class="rec" title="Start / stop recording (R)" disabled>
             <span class="rec-dot"></span><span id="recLabel">Record</span>
           </button>
+          <button id="pipBtn" class="icon" type="button" title="Picture-in-picture (P)" aria-label="Picture-in-picture" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-8v6h8v-6zm4 8V5a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2zm-2 .02H3V4.97h18v14.05z" /></svg>
+          </button>
           <button id="fsBtn" class="icon" type="button" title="Fullscreen (F)" aria-label="Fullscreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm10-5h6v5h-2V6h-4V4zM6 15v3h3v2H4v-5h2zm12 3v-3h2v5h-5v-2h3z" /></svg>
           </button>
@@ -62,7 +65,7 @@
 
       <main id="viewport" class="viewport">
         <div id="stage" class="stage">
-          <video id="video" autoplay playsinline muted disablepictureinpicture></video>
+          <video id="video" autoplay playsinline muted></video>
           <div id="signalNote" class="signal-note" role="status" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z" /></svg>
             <div>
@@ -213,6 +216,7 @@
             <dt><kbd>Shift</kbd>+<kbd>S</kbd></dt><dd>Screenshot to clipboard</dd>
             <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
             <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+            <dt><kbd>P</kbd></dt><dd>Picture-in-picture</dd>
             <dt><kbd>M</kbd></dt><dd>Mute / unmute monitor</dd>
             <dt><kbd>V</kbd></dt><dd>Video off / on (audio only)</dd>
             <dt><kbd>A</kbd></dt><dd>Next frame aspect</dd>

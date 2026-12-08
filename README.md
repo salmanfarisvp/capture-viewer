@@ -17,6 +17,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Screenshot**: full-resolution PNG download, or copy to clipboard. Full source frame or "as displayed" (with the chosen frame and scale)
 - **Recording**: MP4 (H.264/AAC) when the browser supports it, otherwise WebM. Selectable bitrate
 - **Save to a folder** (Chrome / Edge): recordings are written to disk as they record, so hour-long sessions don't fill up memory
+- **Picture-in-picture**: keep the source in a small always-on-top window while you work in other apps (Chrome, Edge, Safari)
 - **Fullscreen / hide controls** with auto-hiding toolbar, for a second monitor or projector
 - **Stats for nerds**: live overlay with negotiated resolution/fps, frame timing and jitter, dropped frames, latency, audio format and levels, recording bitrate
 - **No-signal warning**: tells you when the card is connected but there's no picture from the HDMI source (black or "No signal" screen, or frames stopped)
@@ -31,7 +32,9 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 | `Shift` + `S` | Screenshot to clipboard |
 | `R` | Start / stop recording |
 | `F` | Fullscreen (or double-click the video) |
+| `P` | Picture-in-picture |
 | `M` | Mute / unmute monitor |
+| `V` | Video off / on (audio only) |
 | `A` | Next frame aspect |
 | `C` | Next scale mode |
 | `O` | Rotate 90° |
