@@ -9,14 +9,20 @@ const MP4_H264 = [
 ];
 /** Generic MP4: some browsers put VP9/Opus inside it, which QuickTime can't open. Only used when MP4 is forced. */
 const MP4_ANY = ["video/mp4"];
+/** Audio-only recordings (video turned off): AAC in M4A, else Opus in WebM. */
+const AUDIO_TYPES = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
 const WEBM_TYPES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm;codecs=h264,opus", "video/webm"];
 
 export function recordingSupported(): boolean {
   return typeof MediaRecorder !== "undefined";
 }
 
-export function pickMimeType(format: RecFormat): string | undefined {
+export function pickMimeType(format: RecFormat, audioOnly = false): string | undefined {
   if (!recordingSupported()) return undefined;
+  if (audioOnly) {
+    const audioOrder = format === "webm" ? [...AUDIO_TYPES.slice(2), ...AUDIO_TYPES.slice(0, 2)] : AUDIO_TYPES;
+    return audioOrder.find((t) => MediaRecorder.isTypeSupported(t));
+  }
   const order =
     format === "webm"
       ? [...WEBM_TYPES, ...MP4_H264, ...MP4_ANY]
@@ -27,6 +33,7 @@ export function pickMimeType(format: RecFormat): string | undefined {
 }
 
 export function extensionFor(mime: string): string {
+  if (mime.startsWith("audio/mp4")) return "m4a";
   return mime.startsWith("video/mp4") ? "mp4" : "webm";
 }
 
@@ -54,13 +61,15 @@ export class Recorder {
 
   start(stream: MediaStream, opts: { format: RecFormat; videoMbps: number }): void {
     if (this.active) throw new Error("Already recording");
-    const mimeType = pickMimeType(opts.format);
+    const audioOnly = stream.getVideoTracks().length === 0;
+    if (audioOnly && stream.getAudioTracks().length === 0) throw new Error("Nothing to record");
+    const mimeType = pickMimeType(opts.format, audioOnly);
     const mr = new MediaRecorder(stream, {
       ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: Math.round(opts.videoMbps * 1_000_000),
+      ...(audioOnly ? {} : { videoBitsPerSecond: Math.round(opts.videoMbps * 1_000_000) }),
       audioBitsPerSecond: 192_000,
     });
-    this.mimeType = mr.mimeType || mimeType || "video/webm";
+    this.mimeType = mr.mimeType || mimeType || (audioOnly ? "audio/webm" : "video/webm");
     this.chunks = [];
     this.bytes = 0;
     mr.ondataavailable = (e) => {

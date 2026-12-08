@@ -1,12 +1,23 @@
+/*
+ * Theme: data-theme on <html> is "auto" (follow the OS), "dark" or "light".
+ * Colours use light-dark(), so they resolve per element: anything that sits on the
+ * video (stats, record badge) sets color-scheme: dark and stays dark in either theme.
+ */
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="auto"] { color-scheme: light dark; }
+
 :root {
-  --bg: #0b0d10;
-  --panel: #14181d;
-  --panel-2: #1b2027;
-  --border: #262c35;
-  --text: #e6e9ee;
-  --muted: #8b95a3;
-  --accent: #22c55e;
-  --danger: #ef4444;
+  --bg: light-dark(#f4f5f7, #0b0d10);
+  --panel: light-dark(#ffffff, #14181d);
+  --panel-2: light-dark(#eef0f3, #1b2027);
+  --border: light-dark(#d6dbe2, #262c35);
+  --border-strong: light-dark(#b4bcc7, #3a4350);
+  --text: light-dark(#14181d, #e6e9ee);
+  --muted: light-dark(#5b6573, #8b95a3);
+  --accent: light-dark(#16a34a, #22c55e);
+  --danger: light-dark(#dc2626, #ef4444);
+  --line: light-dark(#c3cad3, #3a424e);
   --radius: 8px;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
@@ -68,7 +79,7 @@ button {
   white-space: nowrap;
   cursor: pointer;
 }
-button:hover:not(:disabled) { border-color: #3a4350; }
+button:hover:not(:disabled) { border-color: var(--border-strong); }
 button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #04120a; font-weight: 600; }
 button.icon { padding: 5px; }
@@ -119,6 +130,24 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
 .stage.window { width: 100%; height: 100%; aspect-ratio: auto; }
 .stage { container-type: size; }
 .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; rotate: var(--rot, 0deg); }
+.video-off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  color-scheme: dark;
+  color: var(--muted);
+  background: #000;
+}
+.video-off[hidden] { display: none; }
+.video-off svg { width: 40px; height: 40px; fill: currentColor; opacity: 0.7; }
+.video-off strong { color: var(--text); font-size: 15px; }
+.video-off span { font-size: 12px; }
 /* 90° / 270°: lay the video out with swapped sides, then turn it to fill the stage. */
 .stage.sideways video { inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; translate: -50% -50%; }
 #rotateSelect { max-width: 72px; }
@@ -128,12 +157,12 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(11, 13, 16, 0.86);
+  background: light-dark(rgba(244, 245, 247, 0.96), rgba(11, 13, 16, 0.86));
   z-index: 5;
   padding: 20px;
 }
 .card {
-  max-width: 460px;
+  max-width: 560px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -144,6 +173,34 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
 .card p { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
 .card-actions { display: flex; justify-content: center; gap: 8px; }
 
+/* ---------- Setup diagram (device → capture card → computer) ---------- */
+.setup { margin: 6px 0 14px; }
+.setup[hidden] { display: none; }
+.setup svg { display: block; width: 100%; height: auto; overflow: visible; }
+.setup text { text-anchor: middle; font-family: inherit; }
+.setup .label { fill: var(--text); font-size: 13px; font-weight: 600; }
+.setup .sub { fill: var(--muted); font-size: 11px; }
+.setup .tag { fill: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; }
+.setup .cable { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; }
+.setup .cable-flow { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 10; animation: setup-flow 1s linear infinite; }
+.setup .pcb { fill: #14532d; stroke: #1f7a45; }
+.setup .hole { fill: var(--bg); }
+.setup .pin { fill: #d4a72c; }
+.setup .chip { fill: #1f2937; stroke: #374151; }
+.setup .port { fill: #9aa3ad; stroke: #5b636d; }
+.setup .port.hl { stroke: var(--accent); stroke-width: 1.5; }
+.setup .dongle { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.setup .grille { fill: var(--bg); }
+.setup .led { fill: var(--accent); filter: drop-shadow(0 0 3px var(--accent)); }
+.setup .plug { fill: #b8c0c9; stroke: #6b737d; }
+.setup .plug-hole { fill: #4b535d; }
+.setup .bezel { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.setup .screen { fill: #000; }
+.setup .play { fill: var(--accent); opacity: 0.9; }
+.setup .base { fill: var(--panel-2); stroke: var(--line); }
+@keyframes setup-flow { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .setup .cable-flow { animation: none; } }
+
 .rec-badge {
   position: absolute;
   top: 12px;
@@ -152,6 +209,8 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
+  color-scheme: dark;
+  color: var(--text);
   background: rgba(0, 0, 0, 0.65);
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
@@ -193,6 +252,8 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
   max-height: calc(100% - 24px);
   overflow: auto;
   padding: 8px 12px 10px;
+  color-scheme: dark;
+  color: var(--text);
   background: rgba(0, 0, 0, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius);
@@ -240,7 +301,7 @@ kbd {
   position: fixed;
   left: 0;
   right: 0;
-  background: rgba(20, 24, 29, 0.88);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(6px);
 }
 .app.immersive .toolbar { top: 0; }

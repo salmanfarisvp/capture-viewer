@@ -11,11 +11,13 @@ import {
   ROTATIONS,
   saveSettings,
   SCALES,
+  THEMES,
   type Aspect,
   type Preset,
   type RecFormat,
   type Rotation,
   type Scale,
+  type Theme,
 } from "./lib/settings.ts";
 import { db, FrameTiming, ms, renderStats, type FrameMeta, type StatSection } from "./lib/nerd-stats.ts";
 import { canvasToPng, copyPngToClipboard, renderFrame } from "./lib/snapshot.ts";
@@ -30,6 +32,10 @@ const stage = $("stage");
 const overlay = $("overlay");
 const overlayMsg = $("overlayMsg");
 const startBtn = $<HTMLButtonElement>("startBtn");
+const setupDiagram = $("setupDiagram");
+const videoOffNote = $("videoOffNote");
+/** Source select value for "no video, audio only". */
+const NO_VIDEO = "__none__";
 const videoSelect = $<HTMLSelectElement>("videoSelect");
 const audioSelect = $<HTMLSelectElement>("audioSelect");
 const presetSelect = $<HTMLSelectElement>("presetSelect");
@@ -62,6 +68,7 @@ const toastEl = $("toast");
 const nerdPanel = $("nerdPanel");
 const nerdBody = $("nerdBody");
 const nerdToggle = $<HTMLInputElement>("nerdToggle");
+const themeSelect = $<HTMLSelectElement>("themeSelect");
 $("versionText").textContent = VERSION === "dev" ? "dev build" : `v${VERSION}`;
 
 // ---------- State ----------
@@ -96,8 +103,10 @@ function setStatus(text: string): void {
   statusText.textContent = text;
 }
 
-function showOverlay(msg: string, buttonLabel: string | null): void {
+/** `showSetup` adds the "device → HDMI → capture card → USB → computer" diagram; leave it off for errors it can't help with. */
+function showOverlay(msg: string, buttonLabel: string | null, showSetup = false): void {
   overlayMsg.textContent = msg;
+  setupDiagram.hidden = !showSetup;
   startBtn.hidden = buttonLabel === null;
   if (buttonLabel) startBtn.textContent = buttonLabel;
   overlay.hidden = false;
@@ -110,8 +119,8 @@ function hideOverlay(): void {
 function updateControls(): void {
   const rec = recorder.active;
   liveDot.classList.toggle("live", running);
-  shotBtn.disabled = !running;
-  recBtn.disabled = !running || !recordingSupported();
+  shotBtn.disabled = !running || !session.videoTrack;
+  recBtn.disabled = !running || !recordingSupported() || (!rec && !session.videoTrack && !session.audioTrack);
   recBtn.classList.toggle("recording", rec);
   recLabel.textContent = rec ? "Stop" : "Record";
   // Changing devices mid-recording would end the recorded tracks.
@@ -121,6 +130,7 @@ function updateControls(): void {
   audioCtl.classList.toggle("no-audio", !monitor.attached);
   muteIcon?.setAttribute("d", s.muted ? ICON_MUTED : ICON_SOUND);
   muteBtn.title = s.muted ? "Unmute monitor (M)" : "Mute monitor (M)";
+  videoOffNote.hidden = !(running && s.videoOff);
 }
 
 function persist(): void {
@@ -135,6 +145,7 @@ function populateStaticSelects(): void {
   fillSelect(rotateSelect, Object.entries(ROTATIONS), String(s.rotation));
   fillSelect(recFormatSelect, Object.entries(REC_FORMATS), s.recFormat);
   fillSelect(bitrateSelect, BITRATES.map((b) => [String(b), `${b} Mbps`]), String(s.recBitrateMbps));
+  fillSelect(themeSelect, Object.entries(THEMES), s.theme);
   shotModeSelect.value = s.shotMode;
   volume.value = String(s.volume);
   updateRecSupport();
@@ -145,15 +156,18 @@ function updateRecSupport(): void {
     recSupport.textContent = "Recording is not supported in this browser.";
     return;
   }
-  const mime = pickMimeType(s.recFormat);
+  const mime = pickMimeType(s.recFormat, s.videoOff);
   recSupport.textContent = mime ? `Will record as ${mime}` : "No supported recording format found.";
 }
 
 function refreshDeviceSelects(): void {
-  const activeId = session.videoTrack?.getSettings().deviceId ?? s.videoDeviceId ?? "";
+  const activeId = s.videoOff ? NO_VIDEO : (session.videoTrack?.getSettings().deviceId ?? s.videoDeviceId ?? "");
   fillSelect(
     videoSelect,
-    devices.video.map((d, i) => [d.deviceId, shortLabel(d, i, "Video")]),
+    [
+      ...devices.video.map((d, i): [string, string] => [d.deviceId, shortLabel(d, i, "Video")]),
+      [NO_VIDEO, "No video (audio only)"],
+    ],
     activeId,
   );
   const matched = matchAudioForVideo(currentVideoInfo(), devices.audio);
@@ -189,6 +203,8 @@ async function open(allowGuess: boolean): Promise<void> {
   running = false;
   updateControls();
   setStatus("Opening capture device…");
+
+  if (s.videoOff) return openAudioOnly(token);
 
   try {
     await session.openVideo(s.videoDeviceId, s.preset);
@@ -259,6 +275,50 @@ async function open(allowGuess: boolean): Promise<void> {
   updateStats();
 }
 
+/** Video turned off: release the video device and run just the capture card's audio. */
+async function openAudioOnly(token: number): Promise<void> {
+  if (recorder.active) await stopRecording();
+  session.closeVideo();
+  video.srcObject = null;
+  waitingForDevice = false;
+  try {
+    devices = await listDevices();
+    if (devices.audioLocked && s.audio !== "none") {
+      await unlockAudioDevices();
+      devices = await listDevices();
+    }
+  } catch (e) {
+    if (token !== openToken) return;
+    setStatus("Not connected");
+    showOverlay(describeMediaError(e), "Retry");
+    return;
+  }
+  if (token !== openToken) return;
+
+  await openAudio();
+  if (token !== openToken) return;
+
+  running = true;
+  hideOverlay();
+  refreshDeviceSelects();
+  applyLayout();
+  setStatus(`Audio only${session.audioTrack ? "" : " (no audio input)"}`);
+  updateStats();
+}
+
+function setVideoOff(off: boolean): void {
+  if (recorder.active) {
+    toast("Stop recording before turning video on or off", true);
+    refreshDeviceSelects();
+    return;
+  }
+  s.videoOff = off;
+  persist();
+  updateRecSupport();
+  toast(off ? "Video off (audio only)" : "Video on");
+  void open(false);
+}
+
 async function openAudio(): Promise<void> {
   session.closeAudio();
   monitor.attach(null);
@@ -304,7 +364,7 @@ function waitForDevice(message = "No capture card detected. Plug it in and it wi
   running = false;
   waitingForDevice = true;
   setStatus("Waiting for capture card");
-  showOverlay(message, "Retry now");
+  showOverlay(message, "Retry now", true);
   refreshDeviceSelects();
 }
 
@@ -385,7 +445,8 @@ function updateStats(): void {
     return;
   }
   const parts: string[] = [];
-  if (video.videoWidth) parts.push(`${video.videoWidth}×${video.videoHeight}`);
+  if (s.videoOff) parts.push("video off");
+  else if (video.videoWidth) parts.push(`${video.videoWidth}×${video.videoHeight}`);
   const declared = session.videoTrack?.getSettings().frameRate;
   if (measuredFps > 0) parts.push(`${measuredFps.toFixed(0)} fps`);
   else if (declared) parts.push(`${Math.round(declared)} fps`);
@@ -491,7 +552,7 @@ function collectStats(): StatSection[] {
       : [["Status", audioNote || "no audio"]],
   ]);
 
-  const recRows: Array<[string, string | null]> = [["Format", recorder.active ? recorder.mimeType : (pickMimeType(s.recFormat) ?? null)]];
+  const recRows: Array<[string, string | null]> = [["Format", recorder.active ? recorder.mimeType : (pickMimeType(s.recFormat, s.videoOff) ?? null)]];
   if (recorder.active) {
     const secs = recorder.elapsedMs / 1000;
     recRows.push(["Elapsed", formatDuration(recorder.elapsedMs)]);
@@ -521,6 +582,10 @@ function setNerdStats(on: boolean): void {
 // ---------- Screenshot ----------
 async function screenshot(toClipboard: boolean): Promise<void> {
   if (!running) return;
+  if (!session.videoTrack) {
+    toast("Video is off: nothing to screenshot");
+    return;
+  }
   try {
     let ratio: number | null = null;
     if (s.shotMode === "displayed") {
@@ -560,7 +625,8 @@ function startRecording(): void {
     recTime.textContent = formatDuration(recorder.elapsedMs);
     recSize.textContent = recorder.bytes ? formatBytes(recorder.bytes) : "";
   }, 250);
-  if (!session.audioTrack) toast("Recording video only (no audio input)");
+  if (!session.videoTrack) toast("Recording audio only");
+  else if (!session.audioTrack) toast("Recording video only (no audio input)");
   updateControls();
 }
 
@@ -620,6 +686,11 @@ function cycle<T extends string>(keys: T[], current: T): T {
 startBtn.addEventListener("click", () => void start());
 
 videoSelect.addEventListener("change", () => {
+  if (videoSelect.value === NO_VIDEO) {
+    setVideoOff(true);
+    return;
+  }
+  s.videoOff = false;
   s.videoDeviceId = videoSelect.value;
   s.audio = "auto"; // follow the new card's own audio
   persist();
@@ -635,7 +706,7 @@ audioSelect.addEventListener("change", () => {
 presetSelect.addEventListener("change", () => {
   s.preset = presetSelect.value as Preset;
   persist();
-  if (running || session.videoStream) void open(false);
+  if (!s.videoOff && (running || session.videoStream)) void open(false);
 });
 
 aspectSelect.addEventListener("change", () => {
@@ -693,6 +764,12 @@ function toggleMute(): void {
   updateControls();
 }
 
+themeSelect.addEventListener("change", () => {
+  s.theme = themeSelect.value as Theme;
+  document.documentElement.dataset.theme = s.theme;
+  persist();
+});
+
 nerdToggle.addEventListener("change", () => setNerdStats(nerdToggle.checked));
 $("nerdClose").addEventListener("click", () => setNerdStats(false));
 
@@ -740,6 +817,9 @@ document.addEventListener("keydown", (e) => {
     case "m":
       toggleMute();
       break;
+    case "v":
+      setVideoOff(!s.videoOff);
+      break;
     case "a":
       s.aspect = cycle(Object.keys(ASPECTS) as Aspect[], s.aspect);
       aspectSelect.value = s.aspect;
@@ -784,6 +864,7 @@ window.addEventListener("beforeunload", (e) => {
 
 // ---------- Boot ----------
 async function boot(): Promise<void> {
+  document.documentElement.dataset.theme = s.theme;
   populateStaticSelects();
   applyLayout();
   monitor.setVolume(s.volume);

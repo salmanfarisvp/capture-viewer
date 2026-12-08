@@ -3,7 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved theme before first paint (no flash). Kept in sync by main.ts.
+      try {
+        var t = JSON.parse(localStorage.getItem("capture-viewer:settings:v1") || "{}").theme;
+        document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : "auto";
+      } catch (e) {
+        document.documentElement.dataset.theme = "auto";
+      }
+    </script>
     <meta name="description" content="View, record and screenshot a USB HDMI capture card in the browser." />
     <title>Capture Viewer</title>
     <link
@@ -54,11 +63,73 @@
       <main id="viewport" class="viewport">
         <div id="stage" class="stage">
           <video id="video" autoplay playsinline muted disablepictureinpicture></video>
+          <div id="videoOffNote" class="video-off" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 2 2 3.3 4.7 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.2 0 .4-.1.6-.2l3.1 3.2 1.3-1.3L3.3 2zM21 6.5l-4 4V7a1 1 0 0 0-1-1H9.8L21 17.2V6.5z" /></svg>
+            <strong>Video off</strong>
+            <span>Audio only. Pick a source or press <kbd>V</kbd> to turn video back on.</span>
+          </div>
         </div>
 
         <div id="overlay" class="overlay">
           <div class="card">
             <h1>Capture Viewer</h1>
+            <figure id="setupDiagram" class="setup">
+              <svg viewBox="0 0 520 156" role="img" aria-labelledby="setupTitle">
+                <title id="setupTitle">Connect your device to the capture card with an HDMI cable, then plug the capture card into this computer over USB.</title>
+
+                <!-- Cables (drawn first so the devices sit on top) -->
+                <path class="cable" d="M128 64 H206" />
+                <path class="cable-flow" d="M128 64 H206" />
+                <path class="cable" d="M322 64 C352 64 350 100 382 100" />
+                <path class="cable-flow" d="M322 64 C352 64 350 100 382 100" />
+                <text class="tag" x="167" y="54">HDMI</text>
+                <text class="tag" x="350" y="58">USB</text>
+
+                <!-- Source device: single-board computer -->
+                <g>
+                  <rect x="12" y="28" width="112" height="72" rx="6" class="pcb" />
+                  <circle cx="20" cy="36" r="2.5" class="hole" /><circle cx="116" cy="36" r="2.5" class="hole" />
+                  <circle cx="20" cy="92" r="2.5" class="hole" /><circle cx="116" cy="92" r="2.5" class="hole" />
+                  <g class="pin">
+                    <rect x="30" y="33" width="4" height="4" /><rect x="37" y="33" width="4" height="4" /><rect x="44" y="33" width="4" height="4" />
+                    <rect x="51" y="33" width="4" height="4" /><rect x="58" y="33" width="4" height="4" /><rect x="65" y="33" width="4" height="4" />
+                    <rect x="72" y="33" width="4" height="4" /><rect x="79" y="33" width="4" height="4" /><rect x="86" y="33" width="4" height="4" />
+                    <rect x="93" y="33" width="4" height="4" /><rect x="100" y="33" width="4" height="4" />
+                  </g>
+                  <rect x="40" y="52" width="26" height="26" rx="3" class="chip" />
+                  <rect x="76" y="56" width="16" height="12" rx="2" class="chip" />
+                  <rect x="22" y="84" width="16" height="10" rx="1.5" class="port" />
+                  <rect x="112" y="57" width="14" height="14" rx="2" class="port hl" />
+                </g>
+
+                <!-- Capture card: HDMI in on the left, USB plug on the right -->
+                <g>
+                  <rect x="204" y="56" width="12" height="16" rx="2" class="port hl" />
+                  <rect x="214" y="48" width="92" height="32" rx="8" class="dongle" />
+                  <circle cx="232" cy="64" r="3" class="led" />
+                  <rect x="246" y="60" width="44" height="8" rx="4" class="grille" />
+                  <rect x="306" y="56" width="18" height="16" rx="2" class="plug" />
+                  <rect x="310" y="61" width="4" height="3" class="plug-hole" /><rect x="316" y="61" width="4" height="3" class="plug-hole" />
+                </g>
+
+                <!-- This computer -->
+                <g>
+                  <rect x="396" y="24" width="104" height="68" rx="5" class="bezel" />
+                  <rect x="402" y="30" width="92" height="56" rx="2" class="screen" />
+                  <path d="M441 49 L441 67 L456 58 Z" class="play" />
+                  <path d="M382 92 H508 L500 106 H390 Z" class="base" />
+                  <rect x="384" y="96" width="8" height="5" rx="1" class="port hl" />
+                </g>
+
+                <!-- Labels -->
+                <text class="label" x="68" y="128">Your device</text>
+                <text class="sub" x="68" y="146">Pi, console, camera…</text>
+                <text class="label" x="260" y="128">Capture card</text>
+                <text class="sub" x="260" y="146">HDMI in, USB out</text>
+                <text class="label" x="445" y="128">This computer</text>
+                <text class="sub" x="445" y="146">USB 3 port is best</text>
+              </svg>
+            </figure>
             <p id="overlayMsg">Plug in your HDMI capture card, then start. Your browser will ask for camera and microphone access; that is how it reads the capture card.</p>
             <div class="card-actions">
               <button id="startBtn" type="button" class="primary">Start capture</button>
@@ -109,6 +180,7 @@
 
         <fieldset>
           <legend>Display</legend>
+          <label class="field"><span>Theme</span><select id="themeSelect"></select></label>
           <label class="field check">
             <span>Stats for nerds<small class="muted">Live video, audio, timing and recording details over the video</small></span>
             <input id="nerdToggle" type="checkbox" />
@@ -123,6 +195,7 @@
             <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
             <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
             <dt><kbd>M</kbd></dt><dd>Mute / unmute monitor</dd>
+            <dt><kbd>V</kbd></dt><dd>Video off / on (audio only)</dd>
             <dt><kbd>A</kbd></dt><dd>Next frame aspect</dd>
             <dt><kbd>C</kbd></dt><dd>Next scale mode</dd>
             <dt><kbd>O</kbd></dt><dd>Rotate 90°</dd>

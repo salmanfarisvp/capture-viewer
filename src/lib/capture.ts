@@ -96,14 +96,18 @@ export class CaptureSession {
     return this.audioStream;
   }
 
+  closeVideo(): void {
+    stopStream(this.videoStream);
+    this.videoStream = null;
+  }
+
   closeAudio(): void {
     stopStream(this.audioStream);
     this.audioStream = null;
   }
 
   close(): void {
-    stopStream(this.videoStream);
-    this.videoStream = null;
+    this.closeVideo();
     this.closeAudio();
   }
 }

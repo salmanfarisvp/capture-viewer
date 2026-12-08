@@ -4,11 +4,14 @@ export type Preset = "auto" | "2160p30" | "1080p60" | "1080p30" | "720p60" | "72
 export type RecFormat = "auto" | "mp4" | "webm";
 export type ShotMode = "full" | "displayed";
 export type Rotation = 0 | 90 | 180 | 270;
+export type Theme = "auto" | "dark" | "light";
 /** "auto" = pick the audio input that belongs to the capture card, "none" = no audio. */
 export type AudioChoice = "auto" | "none" | (string & {});
 
 export interface Settings {
   videoDeviceId: string | null;
+  /** Audio only: keep the capture card's audio running but don't open its video. */
+  videoOff: boolean;
   audio: AudioChoice;
   preset: Preset;
   aspect: Aspect;
@@ -20,10 +23,12 @@ export interface Settings {
   recBitrateMbps: number;
   shotMode: ShotMode;
   nerdStats: boolean;
+  theme: Theme;
 }
 
 export const DEFAULTS: Settings = {
   videoDeviceId: null,
+  videoOff: false,
   audio: "auto",
   preset: "1080p60",
   aspect: "native",
@@ -35,6 +40,7 @@ export const DEFAULTS: Settings = {
   recBitrateMbps: 12,
   shotMode: "full",
   nerdStats: false,
+  theme: "auto",
 };
 
 export const PRESETS: Record<Preset, { label: string; width?: number; height?: number; fps?: number }> = {
@@ -77,6 +83,12 @@ export const REC_FORMATS: Record<RecFormat, string> = {
   webm: "WebM (VP9/VP8)",
 };
 
+export const THEMES: Record<Theme, string> = {
+  auto: "Auto",
+  dark: "Dark",
+  light: "Light",
+};
+
 export const BITRATES = [4, 8, 12, 20, 30] as const;
 
 const KEY = "capture-viewer:settings:v1";
@@ -92,6 +104,7 @@ export function loadSettings(): Settings {
     if (!raw) return s;
     const p = JSON.parse(raw) as Partial<Record<keyof Settings, unknown>>;
     if (typeof p.videoDeviceId === "string") s.videoDeviceId = p.videoDeviceId;
+    if (typeof p.videoOff === "boolean") s.videoOff = p.videoOff;
     if (typeof p.audio === "string") s.audio = p.audio;
     if (isKeyOf(PRESETS, p.preset)) s.preset = p.preset;
     if (isKeyOf(ASPECTS, p.aspect)) s.aspect = p.aspect;
@@ -103,6 +116,7 @@ export function loadSettings(): Settings {
     if (typeof p.recBitrateMbps === "number" && p.recBitrateMbps > 0) s.recBitrateMbps = p.recBitrateMbps;
     if (p.shotMode === "full" || p.shotMode === "displayed") s.shotMode = p.shotMode;
     if (typeof p.nerdStats === "boolean") s.nerdStats = p.nerdStats;
+    if (isKeyOf(THEMES, p.theme)) s.theme = p.theme;
   } catch {
     // Storage unavailable or corrupt: fall back to defaults.
   }
