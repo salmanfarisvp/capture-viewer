@@ -52,8 +52,14 @@ jobs:
         run: |
           PRERELEASE=""
           case "$GITHUB_REF_NAME" in *-*) PRERELEASE="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" "capture-viewer-${GITHUB_REF_NAME}.zip" \
-            --title "$GITHUB_REF_NAME" \
-            --notes-file notes.md \
-            --verify-tag \
-            $PRERELEASE
+          ZIP="capture-viewer-${GITHUB_REF_NAME}.zip"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Release already exists (made by hand on GitHub, or a re-run): attach the zip, keep its notes.
+            gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ZIP" \
+              --title "$GITHUB_REF_NAME" \
+              --notes-file notes.md \
+              --verify-tag \
+              $PRERELEASE
+          fi
