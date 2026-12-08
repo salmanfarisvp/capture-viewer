@@ -176,6 +176,19 @@ input[type="range"] { width: 72px; accent-color: var(--accent); }
 .signal-note span { color: var(--muted); }
 /* 90° / 270°: lay the video out with swapped sides, then turn it to fill the stage. */
 .stage.sideways video { inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; translate: -50% -50%; }
+/* 1:1 pixels: one source pixel per screen pixel (--nw / --nh = source size / devicePixelRatio). */
+.stage.pixel video { inset: auto; left: 50%; top: 50%; width: var(--nw); height: var(--nh); translate: -50% -50%; object-fit: fill; image-rendering: pixelated; }
+.stage.crisp video { image-rendering: pixelated; }
+
+/* Zoom / pan wraps the video, so it composes with rotation instead of fighting it. */
+.zoom {
+  position: absolute;
+  inset: 0;
+  transform: translate(var(--px, 0px), var(--py, 0px)) scale(var(--z, 1));
+  transform-origin: center;
+}
+.stage.pannable { cursor: grab; }
+.stage.panning { cursor: grabbing; }
 #rotateSelect { max-width: 72px; }
 
 .overlay {

@@ -12,7 +12,8 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Live audio** from the card, with voice processing turned off (no echo cancellation, noise suppression or auto gain), volume, mute and a level meter
 - **Auto pairing**: picks the capture card over the built-in FaceTime camera and matches the card's own audio input (never falls back to the laptop mic)
 - **Frame aspect**: Native, 16:9, 16:10, 4:3, 21:9, 1:1, 9:16, Fill window
-- **Scale**: Fit (letterbox), Crop (fill), Stretch
+- **Scale**: Fit (letterbox), Crop (fill), Stretch, 1:1 pixels (one source pixel per screen pixel, sharp edges)
+- **Zoom and pan**: scroll or pinch to zoom towards the cursor, drag to pan, `0` to reset. Handy for reading small console text
 - **Rotate**: 0°, 90°, 180°, 270° for portrait or upside-down sources (also applied to screenshots)
 - **Screenshot**: full-resolution PNG download, or copy to clipboard. Full source frame or "as displayed" (with the chosen frame and scale)
 - **Recording**: MP4 (H.264/AAC) when the browser supports it, otherwise WebM. Selectable bitrate
@@ -38,6 +39,8 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 | `A` | Next frame aspect |
 | `C` | Next scale mode |
 | `O` | Rotate 90° |
+| `+` / `-` | Zoom in / out (or scroll / pinch; drag to pan) |
+| `0` | Reset zoom |
 | `I` | Stats for nerds |
 | `H` | Hide / show controls |
 | `?` | Settings and shortcuts |

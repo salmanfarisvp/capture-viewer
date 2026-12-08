@@ -1,5 +1,5 @@
 export type Aspect = "native" | "16:9" | "16:10" | "4:3" | "21:9" | "1:1" | "9:16" | "window";
-export type Scale = "fit" | "crop" | "stretch";
+export type Scale = "fit" | "crop" | "stretch" | "pixel";
 export type Preset = "auto" | "2160p30" | "1080p60" | "1080p30" | "720p60" | "720p30" | "480p30";
 export type RecFormat = "auto" | "mp4" | "webm";
 export type ShotMode = "full" | "displayed";
@@ -74,6 +74,7 @@ export const SCALES: Record<Scale, string> = {
   fit: "Fit (letterbox)",
   crop: "Crop (fill)",
   stretch: "Stretch",
+  pixel: "1:1 pixels",
 };
 
 export const ROTATIONS: Record<Rotation, string> = {

@@ -65,7 +65,7 @@
 
       <main id="viewport" class="viewport">
         <div id="stage" class="stage">
-          <video id="video" autoplay playsinline muted></video>
+          <div id="zoom" class="zoom"><video id="video" autoplay playsinline muted></video></div>
           <div id="signalNote" class="signal-note" role="status" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z" /></svg>
             <div>
@@ -222,6 +222,8 @@
             <dt><kbd>A</kbd></dt><dd>Next frame aspect</dd>
             <dt><kbd>C</kbd></dt><dd>Next scale mode</dd>
             <dt><kbd>O</kbd></dt><dd>Rotate 90°</dd>
+            <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in / out (or scroll / pinch, drag to pan)</dd>
+            <dt><kbd>0</kbd></dt><dd>Reset zoom</dd>
             <dt><kbd>H</kbd></dt><dd>Hide / show controls</dd>
             <dt><kbd>I</kbd></dt><dd>Stats for nerds</dd>
             <dt><kbd>?</kbd></dt><dd>This panel</dd>

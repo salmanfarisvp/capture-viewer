@@ -31,6 +31,7 @@ const VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev"
 const app = $("app");
 const video = $<HTMLVideoElement>("video");
 const stage = $("stage");
+const zoomEl = $("zoom");
 const overlay = $("overlay");
 const overlayMsg = $("overlayMsg");
 const startBtn = $<HTMLButtonElement>("startBtn");
@@ -442,7 +443,100 @@ function applyLayout(): void {
   stage.classList.toggle("sideways", isSideways());
   stage.style.setProperty("--rot", `${s.rotation}deg`);
   video.style.objectFit = s.scale === "crop" ? "cover" : s.scale === "stretch" ? "fill" : "contain";
+  stage.classList.toggle("pixel", s.scale === "pixel");
+  const dpr = window.devicePixelRatio || 1;
+  if (video.videoWidth) {
+    stage.style.setProperty("--nw", `${video.videoWidth / dpr}px`);
+    stage.style.setProperty("--nh", `${video.videoHeight / dpr}px`);
+  }
+  applyZoom();
 }
+
+// ---------- Zoom / pan ----------
+const ZOOM_MAX = 16;
+let zoom = 1;
+let panX = 0;
+let panY = 0;
+
+/** Size (css px) of the picture at zoom 1, after rotation. */
+function contentSize(): { w: number; h: number } {
+  if (s.scale === "pixel" && video.videoWidth) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = video.videoWidth / dpr;
+    const h = video.videoHeight / dpr;
+    return isSideways() ? { w: h, h: w } : { w, h };
+  }
+  return { w: stage.clientWidth, h: stage.clientHeight };
+}
+
+function applyZoom(): void {
+  const { w, h } = contentSize();
+  // Keep the picture covering the stage: no panning past its edges.
+  const maxX = Math.max(0, (w * zoom - stage.clientWidth) / 2);
+  const maxY = Math.max(0, (h * zoom - stage.clientHeight) / 2);
+  panX = Math.min(maxX, Math.max(-maxX, panX));
+  panY = Math.min(maxY, Math.max(-maxY, panY));
+  zoomEl.style.setProperty("--z", String(zoom));
+  zoomEl.style.setProperty("--px", `${panX}px`);
+  zoomEl.style.setProperty("--py", `${panY}px`);
+  stage.classList.toggle("pannable", maxX > 0 || maxY > 0);
+  stage.classList.toggle("crisp", zoom >= 2);
+}
+
+/** Zoom by `factor`, keeping the point under (clientX, clientY) still; default the stage centre. */
+function zoomBy(factor: number, clientX?: number, clientY?: number): void {
+  const r = stage.getBoundingClientRect();
+  const cx = clientX === undefined ? 0 : clientX - (r.left + r.width / 2);
+  const cy = clientY === undefined ? 0 : clientY - (r.top + r.height / 2);
+  const next = Math.min(ZOOM_MAX, Math.max(1, zoom * factor));
+  const k = next / zoom;
+  panX = cx - (cx - panX) * k;
+  panY = cy - (cy - panY) * k;
+  zoom = next;
+  applyZoom();
+  updateStats();
+}
+
+function resetZoom(): void {
+  zoom = 1;
+  panX = panY = 0;
+  applyZoom();
+  updateStats();
+}
+
+stage.addEventListener(
+  "wheel",
+  (e) => {
+    if (!running || !session.videoTrack) return;
+    e.preventDefault();
+    // Trackpad pinch arrives as ctrl+wheel with small deltas; mouse wheels with large ones.
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomBy(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY);
+  },
+  { passive: false },
+);
+
+let drag: { id: number; x: number; y: number; px: number; py: number } | null = null;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !stage.classList.contains("pannable")) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: panX, py: panY };
+  stage.setPointerCapture(e.pointerId);
+  stage.classList.add("panning");
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  panX = drag.px + (e.clientX - drag.x);
+  panY = drag.py + (e.clientY - drag.y);
+  applyZoom();
+});
+const endDrag = (e: PointerEvent) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag = null;
+  stage.classList.remove("panning");
+};
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+window.addEventListener("resize", applyZoom);
 
 // ---------- Stats ----------
 let frameCount = 0;
@@ -470,6 +564,7 @@ function updateStats(): void {
   const declared = session.videoTrack?.getSettings().frameRate;
   if (measuredFps > 0) parts.push(`${measuredFps.toFixed(0)} fps`);
   else if (declared) parts.push(`${Math.round(declared)} fps`);
+  if (zoom > 1.001) parts.push(`zoom ${Math.round(zoom * 100)}%`);
   if (signalProblem === "blank") parts.push("no HDMI signal");
   else if (signalProblem === "stalled") parts.push("no frames");
   if (audioNote) parts.push(audioNote);
@@ -952,7 +1047,8 @@ video.addEventListener("resize", () => {
   applyLayout();
   updateStats();
 });
-video.addEventListener("dblclick", () => void toggleFullscreen());
+// On the stage, not the video: while panning, the stage holds the pointer.
+stage.addEventListener("dblclick", () => void toggleFullscreen());
 
 document.addEventListener("fullscreenchange", updateImmersive);
 document.addEventListener("mousemove", poke);
@@ -1005,6 +1101,20 @@ document.addEventListener("keydown", (e) => {
       persist();
       applyLayout();
       toast(`Scale: ${SCALES[s.scale]}`);
+      break;
+    case "+":
+    case "=":
+      zoomBy(1.25);
+      toast(`Zoom ${Math.round(zoom * 100)}%`);
+      break;
+    case "-":
+    case "_":
+      zoomBy(1 / 1.25);
+      toast(zoom > 1.001 ? `Zoom ${Math.round(zoom * 100)}%` : "Zoom 100%");
+      break;
+    case "0":
+      resetZoom();
+      toast("Zoom reset");
       break;
     case "o":
       setRotation(((s.rotation + 90) % 360) as Rotation);
