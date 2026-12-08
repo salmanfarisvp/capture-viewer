@@ -17,6 +17,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Rotate**: 0°, 90°, 180°, 270° for portrait or upside-down sources (also applied to screenshots)
 - **Screenshot**: full-resolution PNG download, or copy to clipboard. Full source frame or "as displayed" (with the chosen frame and scale)
 - **Recording**: MP4 (H.264/AAC) when the browser supports it, otherwise WebM. Selectable bitrate
+- **Instant replay**: keeps the last 15 / 30 / 60 s ready; press `B` (or Save clip) to save it after something happens. Uses extra CPU while on
 - **Save to a folder** (Chrome / Edge): recordings are written to disk as they record, so hour-long sessions don't fill up memory
 - **Picture-in-picture**: keep the source in a small always-on-top window while you work in other apps (Chrome, Edge, Safari)
 - **Fullscreen / hide controls** with auto-hiding toolbar, for a second monitor or projector
@@ -32,6 +33,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 | `S` | Screenshot (PNG download) |
 | `Shift` + `S` | Screenshot to clipboard |
 | `R` | Start / stop recording |
+| `B` | Save instant replay clip |
 | `F` | Fullscreen (or double-click the video) |
 | `P` | Picture-in-picture |
 | `M` | Mute / unmute monitor |

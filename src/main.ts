@@ -2,6 +2,7 @@ import { AudioMonitor } from "./lib/audio-monitor.ts";
 import { CaptureSession, describeMediaError, errName } from "./lib/capture.ts";
 import { guessCaptureDevice, listDevices, matchAudioForVideo, shortLabel, unlockAudioDevices, type DeviceLists } from "./lib/devices.ts";
 import { extensionFor, pickMimeType, Recorder, recordingSupported } from "./lib/recorder.ts";
+import { ReplayBuffer, trackKey } from "./lib/replay.ts";
 import { chooseFolder, createFile, ensureWritable, folderSaveSupported, loadFolder } from "./lib/save-folder.ts";
 import {
   ASPECTS,
@@ -9,6 +10,7 @@ import {
   loadSettings,
   PRESETS,
   REC_FORMATS,
+  REPLAY_SECONDS,
   ROTATIONS,
   saveSettings,
   SCALES,
@@ -51,6 +53,8 @@ const volume = $<HTMLInputElement>("volume");
 const meterFill = $("meterFill");
 const audioCtl = muteBtn.parentElement as HTMLElement;
 const shotBtn = $<HTMLButtonElement>("shotBtn");
+const clipBtn = $<HTMLButtonElement>("clipBtn");
+const replaySelect = $<HTMLSelectElement>("replaySelect");
 const recBtn = $<HTMLButtonElement>("recBtn");
 const recLabel = $("recLabel");
 const recBadge = $("recBadge");
@@ -89,6 +93,7 @@ const s = loadSettings();
 const session = new CaptureSession();
 const monitor = new AudioMonitor();
 const recorder = new Recorder();
+const replay = new ReplayBuffer();
 let devices: DeviceLists = { video: [], audio: [], audioLocked: false };
 let running = false;
 let openToken = 0;
@@ -150,6 +155,10 @@ function updateControls(): void {
   videoOffNote.hidden = !(running && s.videoOff);
   pipBtn.disabled = !running || !session.videoTrack;
   pipBtn.classList.toggle("active", inPip());
+  syncReplay();
+  clipBtn.hidden = s.replaySeconds === 0;
+  clipBtn.disabled = !replay.running;
+  clipBtn.title = `Save the last ${s.replaySeconds} s (B)`;
 }
 
 function persist(): void {
@@ -164,6 +173,7 @@ function populateStaticSelects(): void {
   fillSelect(rotateSelect, Object.entries(ROTATIONS), String(s.rotation));
   fillSelect(recFormatSelect, Object.entries(REC_FORMATS), s.recFormat);
   fillSelect(bitrateSelect, BITRATES.map((b) => [String(b), `${b} Mbps`]), String(s.recBitrateMbps));
+  fillSelect(replaySelect, REPLAY_SECONDS.map((n) => [String(n), n ? `Last ${n} s` : "Off"]), String(s.replaySeconds));
   fillSelect(themeSelect, Object.entries(THEMES), s.theme);
   shotModeSelect.value = s.shotMode;
   signalToggle.checked = s.signalWarn;
@@ -721,6 +731,7 @@ function collectStats(): StatSection[] {
     recRows.push(["Size", formatBytes(recorder.bytes)]);
     recRows.push(["Actual rate", secs > 1 ? `${((recorder.bytes * 8) / secs / 1e6).toFixed(2)} Mbps` : null]);
   }
+  recRows.push(["Instant replay", replay.running ? `${Math.min(s.replaySeconds, Math.floor(replay.bufferedSeconds))} / ${s.replaySeconds} s buffered` : "off"]);
   recRows.push(["Target rate", `${s.recBitrateMbps} Mbps video · 192 kbps audio`]);
   sections.push(["Recording", recRows]);
 
@@ -871,6 +882,57 @@ function toggleRecording(): void {
   else void startRecording();
 }
 
+// ---------- Instant replay ----------
+/** Keep the replay buffer on the current tracks: (re)start it when they change, stop it when idle. */
+function syncReplay(): void {
+  const stream = session.combined();
+  if (!running || s.replaySeconds === 0 || stream.getTracks().length === 0) {
+    if (replay.running) replay.stop();
+    return;
+  }
+  if (replay.trackKey !== trackKey(stream)) replay.start(stream, s.replaySeconds, s.recFormat, s.recBitrateMbps);
+}
+
+function restartReplay(): void {
+  replay.stop();
+  syncReplay();
+}
+
+/** Save a finished file: to the save folder when that's on, else as a download. Returns where it went. */
+async function saveFile(blob: Blob, name: string): Promise<string> {
+  if (s.recToFolder && folderSaveSupported()) {
+    const dir = await writableFolder();
+    if (dir) {
+      const out = await createFile(dir, name);
+      await out.write(blob);
+      await out.close();
+      return `${dir.name}/${name}`;
+    }
+  }
+  download(blob, name);
+  return name;
+}
+
+async function saveClip(): Promise<void> {
+  if (s.replaySeconds === 0) {
+    toast("Turn on Instant replay in Settings > Recording first");
+    return;
+  }
+  if (!replay.running) return;
+  if (replay.bufferedSeconds < 2) {
+    toast("Instant replay is still filling up");
+    return;
+  }
+  try {
+    const clip = await replay.save();
+    if (!clip?.blob) return;
+    const where = await saveFile(clip.blob, `replay-${timestamp()}.${extensionFor(clip.mimeType)}`);
+    toast(`Saved ${where} (${formatDuration(clip.durationMs)}, ${formatBytes(clip.bytes)})`);
+  } catch (e) {
+    toast(`Saving the clip failed: ${e instanceof Error ? e.message : String(e)}`, true);
+  }
+}
+
 // ---------- Picture-in-picture ----------
 // Keeps the source in a small always-on-top window while you work elsewhere. Audio keeps playing
 // through the monitor. The PiP window shows the raw frame (no frame / rotation settings).
@@ -984,6 +1046,15 @@ recFormatSelect.addEventListener("change", () => {
   s.recFormat = recFormatSelect.value as RecFormat;
   persist();
   updateRecSupport();
+  restartReplay();
+});
+
+replaySelect.addEventListener("change", () => {
+  s.replaySeconds = Number(replaySelect.value);
+  persist();
+  restartReplay();
+  updateControls();
+  if (s.replaySeconds) toast(`Instant replay on: press B or Save clip to keep the last ${s.replaySeconds} s`);
 });
 
 folderToggle.addEventListener("change", () => {
@@ -997,6 +1068,7 @@ folderBtn.addEventListener("click", () => void pickSaveFolder());
 bitrateSelect.addEventListener("change", () => {
   s.recBitrateMbps = Number(bitrateSelect.value);
   persist();
+  restartReplay();
 });
 
 shotModeSelect.addEventListener("change", () => {
@@ -1039,6 +1111,7 @@ $("nerdClose").addEventListener("click", () => setNerdStats(false));
 muteBtn.addEventListener("click", toggleMute);
 shotBtn.addEventListener("click", (e) => void screenshot(e.shiftKey));
 recBtn.addEventListener("click", toggleRecording);
+clipBtn.addEventListener("click", () => void saveClip());
 fsBtn.addEventListener("click", () => void toggleFullscreen());
 pipBtn.addEventListener("click", () => void togglePip());
 settingsBtn.addEventListener("click", () => settingsDialog.showModal());
@@ -1075,6 +1148,9 @@ document.addEventListener("keydown", (e) => {
       break;
     case "r":
       toggleRecording();
+      break;
+    case "b":
+      void saveClip();
       break;
     case "f":
       void toggleFullscreen();

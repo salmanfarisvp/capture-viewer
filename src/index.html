@@ -47,6 +47,7 @@
         </div>
 
         <div class="group actions">
+          <button id="clipBtn" type="button" title="Save the last seconds (B)" hidden disabled>Save clip</button>
           <button id="shotBtn" type="button" title="Screenshot (S), copy to clipboard (Shift+S)" disabled>Screenshot</button>
           <button id="recBtn" type="button" class="rec" title="Start / stop recording (R)" disabled>
             <span class="rec-dot"></span><span id="recLabel">Record</span>
@@ -174,6 +175,9 @@
           <legend>Recording</legend>
           <label class="field"><span>Format</span><select id="recFormatSelect"></select></label>
           <label class="field"><span>Video bitrate</span><select id="bitrateSelect"></select></label>
+          <label class="field" title="Keeps the last seconds ready to save with Save clip (B). Uses extra CPU while on.">
+            <span>Instant replay</span><select id="replaySelect"></select>
+          </label>
           <p class="muted small" id="recSupport"></p>
           <label class="field check">
             <span>Save to a folder<small class="muted">Writes to disk while recording, so long sessions don't fill up memory</small></span>
@@ -215,6 +219,7 @@
             <dt><kbd>S</kbd></dt><dd>Screenshot (download PNG)</dd>
             <dt><kbd>Shift</kbd>+<kbd>S</kbd></dt><dd>Screenshot to clipboard</dd>
             <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
+            <dt><kbd>B</kbd></dt><dd>Save instant replay clip</dd>
             <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
             <dt><kbd>P</kbd></dt><dd>Picture-in-picture</dd>
             <dt><kbd>M</kbd></dt><dd>Mute / unmute monitor</dd>

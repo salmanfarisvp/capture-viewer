@@ -23,6 +23,8 @@ export interface Settings {
   recBitrateMbps: number;
   /** Write recordings straight to a chosen folder (Chromium) instead of downloading at the end. */
   recToFolder: boolean;
+  /** Instant replay window in seconds; 0 = off. */
+  replaySeconds: number;
   shotMode: ShotMode;
   nerdStats: boolean;
   /** Warn when the card is connected but there's no picture from the HDMI source. */
@@ -43,6 +45,7 @@ export const DEFAULTS: Settings = {
   recFormat: "auto",
   recBitrateMbps: 12,
   recToFolder: false,
+  replaySeconds: 0,
   shotMode: "full",
   nerdStats: false,
   signalWarn: true,
@@ -96,6 +99,9 @@ export const THEMES: Record<Theme, string> = {
   light: "Light",
 };
 
+/** Instant replay choices (seconds); 0 = off. */
+export const REPLAY_SECONDS = [0, 15, 30, 60];
+
 export const BITRATES = [4, 8, 12, 20, 30] as const;
 
 const KEY = "capture-viewer:settings:v1";
@@ -122,6 +128,7 @@ export function loadSettings(): Settings {
     if (isKeyOf(REC_FORMATS, p.recFormat)) s.recFormat = p.recFormat;
     if (typeof p.recBitrateMbps === "number" && p.recBitrateMbps > 0) s.recBitrateMbps = p.recBitrateMbps;
     if (typeof p.recToFolder === "boolean") s.recToFolder = p.recToFolder;
+    if (typeof p.replaySeconds === "number" && REPLAY_SECONDS.includes(p.replaySeconds)) s.replaySeconds = p.replaySeconds;
     if (p.shotMode === "full" || p.shotMode === "displayed") s.shotMode = p.shotMode;
     if (typeof p.nerdStats === "boolean") s.nerdStats = p.nerdStats;
     if (typeof p.signalWarn === "boolean") s.signalWarn = p.signalWarn;
