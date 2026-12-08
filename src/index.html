@@ -165,6 +165,14 @@
           <label class="field"><span>Format</span><select id="recFormatSelect"></select></label>
           <label class="field"><span>Video bitrate</span><select id="bitrateSelect"></select></label>
           <p class="muted small" id="recSupport"></p>
+          <label class="field check">
+            <span>Save to a folder<small class="muted">Writes to disk while recording, so long sessions don't fill up memory</small></span>
+            <input id="folderToggle" type="checkbox" />
+          </label>
+          <div class="field folder-row">
+            <span id="folderName">No folder chosen</span>
+            <button id="folderBtn" type="button">Choose…</button>
+          </div>
         </fieldset>
 
         <fieldset>

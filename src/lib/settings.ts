@@ -21,6 +21,8 @@ export interface Settings {
   volume: number;
   recFormat: RecFormat;
   recBitrateMbps: number;
+  /** Write recordings straight to a chosen folder (Chromium) instead of downloading at the end. */
+  recToFolder: boolean;
   shotMode: ShotMode;
   nerdStats: boolean;
   theme: Theme;
@@ -38,6 +40,7 @@ export const DEFAULTS: Settings = {
   volume: 0.8,
   recFormat: "auto",
   recBitrateMbps: 12,
+  recToFolder: false,
   shotMode: "full",
   nerdStats: false,
   theme: "auto",
@@ -114,6 +117,7 @@ export function loadSettings(): Settings {
     if (typeof p.volume === "number" && p.volume >= 0 && p.volume <= 1) s.volume = p.volume;
     if (isKeyOf(REC_FORMATS, p.recFormat)) s.recFormat = p.recFormat;
     if (typeof p.recBitrateMbps === "number" && p.recBitrateMbps > 0) s.recBitrateMbps = p.recBitrateMbps;
+    if (typeof p.recToFolder === "boolean") s.recToFolder = p.recToFolder;
     if (p.shotMode === "full" || p.shotMode === "displayed") s.shotMode = p.shotMode;
     if (typeof p.nerdStats === "boolean") s.nerdStats = p.nerdStats;
     if (isKeyOf(THEMES, p.theme)) s.theme = p.theme;

@@ -38,14 +38,47 @@ export function extensionFor(mime: string): string {
 }
 
 export interface RecordingResult {
-  blob: Blob;
+  /** The recording, when it was kept in memory. Null when it was written to a file as it went. */
+  blob: Blob | null;
   mimeType: string;
   durationMs: number;
+  bytes: number;
+  /** Set when writing to the file failed part-way; the file holds what was written before. */
+  writeError?: unknown;
+}
+
+export interface RecorderOptions {
+  format: RecFormat;
+  videoMbps: number;
+  /**
+   * Write each chunk here as it arrives instead of keeping it in memory, so a long recording
+   * doesn't grow the tab's memory. Closed when the recording stops.
+   */
+  sink?: FileSystemWritableFileStream;
+}
+
+/** A MediaRecorder for the stream, with the preferred container and bitrates. */
+export function createMediaRecorder(stream: MediaStream, format: RecFormat, videoMbps: number): MediaRecorder {
+  const audioOnly = stream.getVideoTracks().length === 0;
+  if (audioOnly && stream.getAudioTracks().length === 0) throw new Error("Nothing to record");
+  const mimeType = pickMimeType(format, audioOnly);
+  return new MediaRecorder(stream, {
+    ...(mimeType ? { mimeType } : {}),
+    ...(audioOnly ? {} : { videoBitsPerSecond: Math.round(videoMbps * 1_000_000) }),
+    audioBitsPerSecond: 192_000,
+  });
+}
+
+export function mimeTypeOf(mr: MediaRecorder, stream: MediaStream): string {
+  return mr.mimeType || (stream.getVideoTracks().length ? "video/webm" : "audio/webm");
 }
 
 export class Recorder {
   private mr: MediaRecorder | null = null;
   private chunks: Blob[] = [];
+  private sink: FileSystemWritableFileStream | null = null;
+  private writing: Promise<void> = Promise.resolve();
+  private writeError: unknown = undefined;
   private startedAt = 0;
   private done: ((r: RecordingResult) => void) | null = null;
   bytes = 0;
@@ -55,36 +88,54 @@ export class Recorder {
     return this.mr !== null && this.mr.state !== "inactive";
   }
 
+  /** Recording straight to a file (not in memory). */
+  get toFile(): boolean {
+    return this.sink !== null;
+  }
+
   get elapsedMs(): number {
     return this.active ? performance.now() - this.startedAt : 0;
   }
 
-  start(stream: MediaStream, opts: { format: RecFormat; videoMbps: number }): void {
+  start(stream: MediaStream, opts: RecorderOptions): void {
     if (this.active) throw new Error("Already recording");
-    const audioOnly = stream.getVideoTracks().length === 0;
-    if (audioOnly && stream.getAudioTracks().length === 0) throw new Error("Nothing to record");
-    const mimeType = pickMimeType(opts.format, audioOnly);
-    const mr = new MediaRecorder(stream, {
-      ...(mimeType ? { mimeType } : {}),
-      ...(audioOnly ? {} : { videoBitsPerSecond: Math.round(opts.videoMbps * 1_000_000) }),
-      audioBitsPerSecond: 192_000,
-    });
-    this.mimeType = mr.mimeType || mimeType || (audioOnly ? "audio/webm" : "video/webm");
+    const mr = createMediaRecorder(stream, opts.format, opts.videoMbps);
+    this.mimeType = mimeTypeOf(mr, stream);
     this.chunks = [];
     this.bytes = 0;
+    this.sink = opts.sink ?? null;
+    this.writing = Promise.resolve();
+    this.writeError = undefined;
     mr.ondataavailable = (e) => {
-      if (e.data.size > 0) {
+      if (e.data.size === 0) return;
+      this.bytes += e.data.size;
+      const sink = this.sink;
+      if (!sink) {
         this.chunks.push(e.data);
-        this.bytes += e.data.size;
+        return;
       }
+      // Writes must land in order; chain them. After a failure, drop the rest.
+      const data = e.data;
+      this.writing = this.writing.then(async () => {
+        if (this.writeError === undefined) await sink.write(data);
+      }).catch((err) => {
+        this.writeError ??= err;
+      });
     };
-    mr.onstop = () => {
-      const result: RecordingResult = {
-        blob: new Blob(this.chunks, { type: this.mimeType.split(";")[0] }),
-        mimeType: this.mimeType,
-        durationMs: performance.now() - this.startedAt,
-      };
+    mr.onstop = async () => {
+      const durationMs = performance.now() - this.startedAt;
+      let blob: Blob | null = null;
+      if (this.sink) {
+        await this.writing;
+        await this.sink.close().catch((err) => {
+          this.writeError ??= err;
+        });
+      } else {
+        blob = new Blob(this.chunks, { type: this.mimeType.split(";")[0] });
+      }
+      const result: RecordingResult = { blob, mimeType: this.mimeType, durationMs, bytes: this.bytes, writeError: this.writeError };
       this.chunks = [];
+      this.sink = null;
       this.mr = null;
       this.done?.(result);
       this.done = null;

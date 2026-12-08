@@ -2,6 +2,7 @@ import { AudioMonitor } from "./lib/audio-monitor.ts";
 import { CaptureSession, describeMediaError, errName } from "./lib/capture.ts";
 import { guessCaptureDevice, listDevices, matchAudioForVideo, shortLabel, unlockAudioDevices, type DeviceLists } from "./lib/devices.ts";
 import { extensionFor, pickMimeType, Recorder, recordingSupported } from "./lib/recorder.ts";
+import { chooseFolder, createFile, ensureWritable, folderSaveSupported, loadFolder } from "./lib/save-folder.ts";
 import {
   ASPECTS,
   BITRATES,
@@ -60,6 +61,10 @@ const recFormatSelect = $<HTMLSelectElement>("recFormatSelect");
 const bitrateSelect = $<HTMLSelectElement>("bitrateSelect");
 const shotModeSelect = $<HTMLSelectElement>("shotModeSelect");
 const recSupport = $("recSupport");
+const folderToggle = $<HTMLInputElement>("folderToggle");
+const folderRow = folderToggle.closest("label")!.nextElementSibling as HTMLElement;
+const folderName = $("folderName");
+const folderBtn = $<HTMLButtonElement>("folderBtn");
 const statusText = $("statusText");
 const statsText = $("statsText");
 const liveDot = $("liveDot");
@@ -84,6 +89,10 @@ let waitingForDevice = false;
 let audioNote = "";
 let recTimer: number | undefined;
 let recStamp = "";
+/** Where the current recording is being written ("folder/file"), or "" when it's in memory. */
+let recSavedTo = "";
+let recStarting = false;
+let saveFolder: FileSystemDirectoryHandle | null = null;
 let hideControls = false;
 
 const ICON_SOUND = "M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z";
@@ -120,7 +129,7 @@ function updateControls(): void {
   const rec = recorder.active;
   liveDot.classList.toggle("live", running);
   shotBtn.disabled = !running || !session.videoTrack;
-  recBtn.disabled = !running || !recordingSupported() || (!rec && !session.videoTrack && !session.audioTrack);
+  recBtn.disabled = recStarting || !running || !recordingSupported() || (!rec && !session.videoTrack && !session.audioTrack);
   recBtn.classList.toggle("recording", rec);
   recLabel.textContent = rec ? "Stop" : "Record";
   // Changing devices mid-recording would end the recorded tracks.
@@ -609,15 +618,70 @@ async function screenshot(toClipboard: boolean): Promise<void> {
 }
 
 // ---------- Recording ----------
-function startRecording(): void {
-  if (!running || recorder.active) return;
+function updateFolderUi(): void {
+  const supported = folderSaveSupported();
+  folderToggle.disabled = !supported;
+  folderToggle.checked = supported && s.recToFolder;
+  folderRow.hidden = !folderToggle.checked;
+  folderName.textContent = saveFolder ? `Folder: ${saveFolder.name}` : "No folder chosen";
+  folderName.title = folderName.textContent;
+  if (!supported) {
+    folderToggle.closest("label")!.title = "Needs Chrome, Edge or another Chromium browser. Elsewhere the file downloads when you stop.";
+  }
+}
+
+async function pickSaveFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
-    recorder.start(session.combined(), { format: s.recFormat, videoMbps: s.recBitrateMbps });
+    saveFolder = await chooseFolder();
+    return saveFolder;
   } catch (e) {
+    if (errName(e) !== "AbortError") toast(`Couldn't use that folder: ${e instanceof Error ? e.message : String(e)}`, true);
+    return null;
+  } finally {
+    updateFolderUi();
+  }
+}
+
+/** The save folder, ready to write to (asks for one / for permission if needed). Null = keep in memory. */
+async function writableFolder(): Promise<FileSystemDirectoryHandle | null> {
+  saveFolder ??= await loadFolder();
+  const dir = saveFolder ?? (await pickSaveFolder());
+  if (!dir) return null;
+  if (await ensureWritable(dir)) return dir;
+  toast(`No permission to write to "${dir.name}"`, true);
+  return null;
+}
+
+async function startRecording(): Promise<void> {
+  if (!running || recorder.active || recStarting) return;
+  const stream = session.combined();
+  const stamp = timestamp();
+  let sink: FileSystemWritableFileStream | undefined;
+  recSavedTo = "";
+  recStarting = true;
+  updateControls();
+  try {
+    if (s.recToFolder && folderSaveSupported()) {
+      const dir = await writableFolder();
+      if (!dir) {
+        toast("Recording not started: choose a folder, or turn off Save to a folder in Settings", true);
+        return;
+      }
+      const mime = pickMimeType(s.recFormat, !session.videoTrack) ?? "video/webm";
+      const name = `capture-${stamp}.${extensionFor(mime)}`;
+      sink = await createFile(dir, name);
+      recSavedTo = `${dir.name}/${name}`;
+    }
+    recorder.start(stream, { format: s.recFormat, videoMbps: s.recBitrateMbps, sink });
+  } catch (e) {
+    void sink?.abort().catch(() => undefined);
     toast(`Recording failed: ${e instanceof Error ? e.message : String(e)}`, true);
     return;
+  } finally {
+    recStarting = false;
+    updateControls();
   }
-  recStamp = timestamp();
+  recStamp = stamp;
   recBadge.hidden = false;
   recTime.textContent = "00:00";
   recSize.textContent = "";
@@ -627,6 +691,7 @@ function startRecording(): void {
   }, 250);
   if (!session.videoTrack) toast("Recording audio only");
   else if (!session.audioTrack) toast("Recording video only (no audio input)");
+  else if (recSavedTo) toast(`Recording to ${recSavedTo}`);
   updateControls();
 }
 
@@ -636,14 +701,21 @@ async function stopRecording(): Promise<void> {
   recBadge.hidden = true;
   const result = await recorder.stop();
   updateControls();
-  const name = `capture-${recStamp}.${extensionFor(result.mimeType)}`;
-  download(result.blob, name);
-  toast(`Saved ${name} (${formatDuration(result.durationMs)}, ${formatBytes(result.blob.size)})`);
+  const info = `${formatDuration(result.durationMs)}, ${formatBytes(result.bytes)}`;
+  if (result.writeError !== undefined) {
+    toast(`Writing ${recSavedTo} failed part-way: ${result.writeError instanceof Error ? result.writeError.message : String(result.writeError)}`, true);
+  } else if (result.blob) {
+    const name = `capture-${recStamp}.${extensionFor(result.mimeType)}`;
+    download(result.blob, name);
+    toast(`Saved ${name} (${info})`);
+  } else {
+    toast(`Saved ${recSavedTo} (${info})`);
+  }
 }
 
 function toggleRecording(): void {
   if (recorder.active) void stopRecording();
-  else startRecording();
+  else void startRecording();
 }
 
 // ---------- Fullscreen / immersive ----------
@@ -735,6 +807,14 @@ recFormatSelect.addEventListener("change", () => {
   persist();
   updateRecSupport();
 });
+
+folderToggle.addEventListener("change", () => {
+  s.recToFolder = folderToggle.checked;
+  persist();
+  updateFolderUi();
+  if (s.recToFolder && !saveFolder) void pickSaveFolder();
+});
+folderBtn.addEventListener("click", () => void pickSaveFolder());
 
 bitrateSelect.addEventListener("change", () => {
   s.recBitrateMbps = Number(bitrateSelect.value);
@@ -871,6 +951,13 @@ async function boot(): Promise<void> {
   monitor.setMuted(s.muted);
   setNerdStats(s.nerdStats);
   updateControls();
+  updateFolderUi();
+  if (folderSaveSupported()) {
+    void loadFolder().then((h) => {
+      saveFolder = h;
+      updateFolderUi();
+    });
+  }
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     setStatus("Unavailable");

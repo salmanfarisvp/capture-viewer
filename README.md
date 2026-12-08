@@ -16,6 +16,7 @@ Runs entirely in the browser. No server, no install, nothing leaves your machine
 - **Rotate**: 0°, 90°, 180°, 270° for portrait or upside-down sources (also applied to screenshots)
 - **Screenshot**: full-resolution PNG download, or copy to clipboard. Full source frame or "as displayed" (with the chosen frame and scale)
 - **Recording**: MP4 (H.264/AAC) when the browser supports it, otherwise WebM. Selectable bitrate
+- **Save to a folder** (Chrome / Edge): recordings are written to disk as they record, so hour-long sessions don't fill up memory
 - **Fullscreen / hide controls** with auto-hiding toolbar, for a second monitor or projector
 - **Stats for nerds**: live overlay with negotiated resolution/fps, frame timing and jitter, dropped frames, latency, audio format and levels, recording bitrate
 - **Hot-plug**: reconnects automatically when the card is unplugged and plugged back in
@@ -104,7 +105,7 @@ The build uses relative asset paths, so it works at `https://<user>.github.io/<r
 - macOS: if you denied access once, re-enable it in **System Settings > Privacy & Security > Camera / Microphone** for your browser.
 - "The capture card is busy": close OBS, QuickTime or any other app or tab using it. Only one app can usually read a UVC device at a time.
 - Measured FPS is shown in the status bar. USB 2 dongles (MS2109) usually top out at 1080p30.
-- Long recordings are kept in memory until you stop, so for multi-hour sessions prefer a lower bitrate.
+- Long recordings: turn on **Settings > Recording > Save to a folder** (Chromium browsers) to write to disk as you record. Otherwise the recording is kept in memory until you stop, so for multi-hour sessions prefer a lower bitrate.
 
 ## Roadmap
 
