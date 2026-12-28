@@ -1,7 +1,8 @@
 /*
  * Theme: data-theme on <html> is "auto" (follow the OS), "dark" or "light".
- * Colours use light-dark(), so they resolve per element: anything that sits on the
- * video (stats, record badge) sets color-scheme: dark and stays dark in either theme.
+ * Anything that sits on the video (stats, badges, notes) stays dark in either theme.
+ * color-scheme: dark alone is not enough for that: Bun compiles light-dark() to a fallback
+ * that resolves once on :root, so those elements also reset the colour variables (below).
  */
 :root { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -23,6 +24,14 @@
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
+}
+
+/* On-video elements: always the dark palette. Keep in sync with the dark values above. */
+.video-off, .signal-note, .rec-badge, .nerd {
+  --text: #e6e9ee;
+  --muted: #8b95a3;
+  --accent: #22c55e;
+  --danger: #ef4444;
 }
 
 * { box-sizing: border-box; }
