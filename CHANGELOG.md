@@ -2,6 +2,12 @@
 
 All notable changes to Capture Viewer. Versions use calendar versioning (`YY.M.N`); see the README.
 
+## 26.12.1 - 2026-12-28
+
+### Fixed
+
+- **Light theme**: text over the video is readable again. Stats for nerds, the recording and interval capture badges, the no-signal warning and the audio-only screen were using dark text on a dark background.
+
 ## 26.12.0 - 2026-12-09
 
 ### Added
